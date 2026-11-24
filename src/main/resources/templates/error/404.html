@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!-- O Spring Boot usa este template quando a resposta é 404. -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Página não encontrada')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container text-center py-5">
+    <h1 class="display-4">404</h1>
+    <p class="lead">Página não encontrada.</p>
+    <p class="text-muted">O endereço não existe ou o registro foi removido.</p>
+    <a class="btn btn-primary" th:href="@{/}">Voltar para o início</a>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>
