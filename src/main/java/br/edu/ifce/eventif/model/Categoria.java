@@ -5,6 +5,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 public class Categoria {
@@ -16,11 +20,8 @@ public class Categoria {
     @Column(nullable = false, length = 100)
     private String nome;
 
-    // TODO (Julia, junto com a entidade Evento): o PDF exige @OneToMany com Evento.
-    // Acrescentar aqui:
-    //   @OneToMany(mappedBy = "categoria")
-    //   private List<Evento> eventos = new ArrayList<>();
-    // O lado dono é Evento.categoria (@ManyToOne). Fica de fora agora porque Evento ainda não existe.
+    @OneToMany(mappedBy = "categoria")
+    private List<Evento> eventos = new ArrayList<>();
 
     protected Categoria() {
     }
@@ -39,5 +40,9 @@ public class Categoria {
 
     public void setNome(String nome) {
         this.nome = nome;
+    }
+
+    public List<Evento> getEventos() {
+        return eventos;
     }
 }
