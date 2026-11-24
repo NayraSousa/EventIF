@@ -131,17 +131,19 @@ Para usar outro banco, defina `DB_URL`, `DB_USER` e `DB_PASSWORD`. Enquanto N1 n
 Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 destravam os testes de Julia**; a meta é 26/11.
 
 ### N1. Segurança base — RS01, RS02, RS03, RS04, RS07 (~4h)
-- [ ] Substituir o `SecurityConfig` provisório da Fase 0 (que libera tudo) por um com `SecurityFilterChain`: `formLogin` com `/login` própria, logout, regras da tabela 2.1 e `anyRequest().authenticated()`.
-- [ ] Bean `BCryptPasswordEncoder`.
-- [ ] `UserDetailsService` que carrega o usuário do banco pelo email, respeita `ativo` e usa os nomes dos perfis como authorities.
-- [ ] Páginas de erro `403` e `404`. Confirmar que nenhum handler global captura `AccessDeniedException`.
-- [ ] Menu com `sec:authorize` (RS07): o fragment já existe no layout da Fase 0. Falta conferir com cada perfil logado (visitante, participante, organizador, admin).
-- **Pronto quando:** visitante em `/organizador/eventos` vai para o login. PARTICIPANTE na mesma URL recebe 403. Cada perfil vê só o seu menu.
+- [x] `SecurityConfig` definitivo com `SecurityFilterChain`: `formLogin` com `/login` própria (campos `email` e `senha`), logout por POST, regras da tabela 2.1 (mais `/error` e `/favicon.ico` públicos) e `anyRequest().authenticated()`.
+- [x] Bean `BCryptPasswordEncoder` (RS03).
+- [x] `UsuarioDetailsService` (RS02): carrega pelo email normalizado (trim e minúsculas), conta inativa é recusada e os nomes dos perfis viram authorities.
+- [x] Página de login (`LoginController` e `login.html`), com mensagens de senha errada (`?erro`), conta desativada (`?inativo`) e logout (`?logout`). Quem já está logado é mandado para `/`. Foi feita aqui e não na N2, porque o `formLogin` precisa dela.
+- [x] Páginas `error/403.html`, `error/404.html` e `error.html` (genérica). Não há handler global capturando `AccessDeniedException`.
+- [x] Menu com `sec:authorize` (RS07) conferido para os quatro perfis.
+- [x] Testes em `SegurancaTests` (17): matriz de acesso por perfil, menu por perfil, login certo e errado, email com maiúsculas, conta inativa, BCrypt e logout.
+- **Pronto quando:** visitante em `/organizador/eventos` vai para o login. PARTICIPANTE na mesma URL recebe 403. Cada perfil vê só o seu menu. ✔ Verificado nos testes e na aplicação rodando.
 
 ### N2. Conta — RF01, RF02, RN01 (~2h)
 - [ ] Form de cadastro com `@NotBlank nome`, `@Email email` e `@Size(min = 6) senha`.
 - [ ] `UsuarioService.cadastrar`: RN01 (email duplicado lança `BusinessException`), senha com BCrypt, perfil PARTICIPANTE e `ativo = true`.
-- [ ] Templates `/cadastro` e `/login`, com mensagens de erro de login e de logout.
+- [ ] Template `/cadastro` com erros por campo. O `/login` já foi feito na N1 e mostra o flash `sucesso` do cadastro.
 - **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra.
 
 ### N3. Seed de usuários e categorias — RT04 (parte) (~1h)
