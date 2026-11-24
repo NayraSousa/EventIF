@@ -1,0 +1,411 @@
+# EventIF — Divisão do trabalho (Nayra e Julia)
+
+Prazo: **03/12/2026** (tag `final` no repositório, vídeo de até 10 min, README e link enviado pelo ambiente da disciplina).
+Este arquivo é de trabalho. Pode ficar no repositório ou ser apagado antes da entrega.
+
+## 1. Como a divisão foi feita
+
+| | Nayra | Julia |
+|---|---|---|
+| **Tema** | Acesso, segurança, admin e inscrição | Organizador, vitrine pública e certificado |
+| **RF** | 01, 02, 03, 04, 10, 11, 12, 13 | 05, 06, 07, 08, 09, 14 |
+| **RN** | 01, 03, 04, 05, 06 | 02 (evento e atividade), 07 |
+| **RS** | 01, 02, 03, 04, 06, 07 | 05 (403 ao trocar o id na URL) |
+| **Telas** (nº do PDF) | 3 (login e cadastro), 2 (detalhes), 4 (minhas inscrições), 10 (categorias e usuários) | 1 (home), 5 (certificado), 6, 7, 8, 9 (área do organizador) |
+| **Entrega** | Dockerfile e docker-compose, seed de usuários e categorias | README, seed de eventos e atividades |
+| **Extra** | EX02 (horários sobrepostos) | EX04 (testes JUnit) |
+| **Esforço** (estimativa grosseira) | ~24h fora a Fase 0 | ~23,5h fora a Fase 0 |
+
+- **Nayra:** carrega o conceito mais difícil (Spring Security) e as regras de inscrição, com menos volume de tela.
+- **Julia:** carrega o maior volume de CRUD e telas, mais as regras de datas e de dono do evento.
+- Cada uma tem uma regra de "dono do registro" para explicar na arguição: Julia (RS05, evento) e Nayra (RS06, inscrição).
+- Se preferirem trocar os blocos, a estrutura continua valendo. Só troquem os nomes.
+
+## 2. Combinados (ler antes de codar)
+
+### 2.1 URLs e perfis (a `SecurityConfig` é de Nayra)
+
+| Padrão de URL | Quem acessa | Dono do controller |
+|---|---|---|
+| `/`, `/eventos/**`, `/cadastro`, `/login`, `/css/**`, `/js/**` | público | os dois |
+| `/organizador/**` | ORGANIZADOR | Julia |
+| `/admin/**` | ADMIN | Nayra |
+| `/inscricoes/**` | PARTICIPANTE | Nayra |
+| `/certificados/**` | PARTICIPANTE | Julia |
+| qualquer outra | logado | — |
+
+`/eventos/**` é público (RS04). Por isso inscrição e certificado **não** podem ficar sob esse prefixo.
+
+Endpoints combinados:
+- `POST /inscricoes` com o parâmetro `atividadeId`.
+- `POST /inscricoes/{id}/cancelar`.
+- `GET /inscricoes` (Minhas inscrições).
+- `GET /certificados/{eventoId}`.
+- `GET /organizador/eventos` e `/organizador/eventos/{id}/atividades`.
+- `GET /organizador/atividades/{id}/inscritos`.
+
+### 2.2 Convenções de código
+
+- **Camadas (RT01):** controller → service → repository. Controller não tem regra de negócio.
+- **Pacote raiz:** definido no Initializr (sugestão: `br.edu.ifce.eventif`), com subpacotes `config`, `controller`, `service`, `repository`, `model`, `exception`.
+- **Erro de regra de negócio:** o service lança `BusinessException(mensagem)`. O controller captura e faz `redirectAttributes.addFlashAttribute("erro", msg)`. Os casos de cada regra e as mensagens exatas estão na seção 9.
+- **Sucesso:** `addFlashAttribute("sucesso", msg)`. O layout já exibe os dois.
+- **403:** `AccessDeniedException` não pode ser capturada por handler global. Ela precisa chegar ao Spring Security e virar 403.
+- **Usuário logado:** o controller recebe `Principal`/`Authentication` e passa `principal.getName()` (o email) ao service. Nunca vem de campo de formulário (RS06).
+- **Formulários POST:** sempre com `th:action` (o token CSRF entra sozinho).
+- **Validação:** Bean Validation no objeto do form (`@NotBlank`, `@Email`, `@Positive`) e `th:errors` por campo.
+
+### 2.3 Usuários de teste do seed (só para desenvolvimento)
+
+| Perfil | Email | Senha |
+|---|---|---|
+| ADMIN | `admin@eventif.com` | `admin123` |
+| ORGANIZADOR | `organizador@eventif.com` | `org123` |
+| PARTICIPANTE | `participante@eventif.com` | `part123` |
+
+- `SeedUsuarios` (Nayra) roda com `@Order(1)`; `SeedEventos` (Julia) roda com `@Order(2)`.
+- Os dois seeds só criam o dado se ele ainda não existir.
+- **Cada usuário tem um único perfil**, como na matriz de acesso do PDF (Organizador e Admin não se inscrevem). Conceder ORGANIZADOR **substitui** PARTICIPANTE, e retirar ORGANIZADOR devolve PARTICIPANTE. Por isso cada usuário do seed tem só o perfil da tabela.
+
+### 2.4 Métodos de repository (fechar na Fase 0)
+
+| Repository | Métodos |
+|---|---|
+| `UsuarioRepository` | `findByEmail`, `existsByEmail` |
+| `PerfilRepository` | `findByNome` |
+| `EventoRepository` | `Page<Evento> findByStatus(StatusEvento, Pageable)`, `Page<Evento> findByStatusAndCategoriaId(StatusEvento, Long, Pageable)`, `List<Evento> findByOrganizadorEmail(String)` |
+| `AtividadeRepository` | `findByEventoIdOrderByInicioAsc(Long)` |
+| `InscricaoRepository` | `countByAtividadeId`, `existsByUsuarioIdAndAtividadeId`, `findByUsuarioEmail`, `findByIdAndUsuarioEmail`, `findByAtividadeId`, `findByAtividadeEventoIdAndUsuarioEmailAndPresenteTrue` |
+
+### 2.5 Git
+
+- Branches `feature/<quem>-<assunto>` e PR para `main`. Quem não escreveu o código revisa.
+- Commits pequenos e com mensagem clara. As duas precisam ter commits (conta na nota).
+- Arquivos com dono, que só o dono altera: `SecurityConfig` e o fragment de menu (Nayra).
+- Arquivos compartilhados (entidades, `pom.xml`, `application.yml`): avisem a outra antes de mexer e façam PR pequeno.
+- Definição de pronto de uma tarefa: funciona na tela, a regra está no service, a mensagem de erro é clara, a validação está no form e o PR foi revisado.
+
+---
+
+## 3. Fase 0: as duas, 24 e 25/11
+
+Os dois blocos abaixo são feitos em paralelo e revisados uma pela outra. Ninguém começa tarefa de feature antes de a Fase 0 estar na `main`.
+
+### Nayra (~3,5h)
+- [x] Projeto Maven com Java 21 e **Spring Boot 3.5.16** (o Initializr só oferece 4.x hoje e o PDF exige 3.x, então o `pom.xml` foi escrito à mão e só o Maven Wrapper veio do Initializr). Dependências: Web, Thymeleaf, Data JPA, Security, Validation, PostgreSQL, `thymeleaf-extras-springsecurity6`, e H2 só nos testes. Pacote raiz `br.edu.ifce.eventif`.
+- [x] `.gitignore` e branch local renomeado para `main`.
+- [ ] **Primeiro commit e push para `origin/main`. Só depois disso Julia consegue começar.**
+- [x] `application.yml` com `DB_URL`, `DB_USER` e `DB_PASSWORD` e padrões de desenvolvimento. O banco do compose usa a porta **5432** no host. Se ela estiver ocupada na máquina de quem for rodar, troque a porta no compose (por exemplo `5433:5432`) e ajuste o `DB_URL`.
+- [x] `docker-compose.yml` só com o banco (`docker compose up -d db`). A tarefa N6 acrescenta o serviço da aplicação.
+- [x] Entidades `Usuario`, `Perfil` e `Categoria` e os repositories `UsuarioRepository`, `PerfilRepository` e `CategoriaRepository`. A `@OneToMany` de `Categoria` com `Evento` ficou de fora, porque `Evento` é de Julia (ver o item dela abaixo).
+- [x] `BusinessException` e o layout com fragments (head, menu com `sec:authorize`, mensagens `sucesso` e `erro`, rodapé) em `templates/fragments/layout.html`, com instruções de uso no topo do arquivo — RI01.
+- [x] Provisórios para o projeto subir: `SecurityConfig` que **libera todas as rotas** (N1 substitui), `HomeController` e `index.html` (J2 substitui) e um teste que sobe o contexto com H2 (`./mvnw test`).
+
+### Julia (~3h)
+- [ ] Enums `StatusEvento` e `TipoAtividade` com `@Enumerated(EnumType.STRING)`.
+- [ ] Entidades `Evento`, `Atividade` e `Inscricao`: relacionamentos do PDF, restrição única (`usuario_id`, `atividade_id`) em `Inscricao`. Tipos de data: `LocalDate` em `Evento.dataInicio` e `dataFim`; `LocalDateTime` em `Atividade.inicio` e `fim` e em `Inscricao.dataHora` (ver decisão 1 da seção 9).
+- [ ] Em `Categoria` (que já existe, é de Nayra), acrescentar `@OneToMany(mappedBy = "categoria") List<Evento> eventos`, junto com a entidade `Evento`. Há um TODO na classe. `Usuario` também já existe, para o `@ManyToOne` do organizador.
+- [ ] Repositories `EventoRepository`, `AtividadeRepository` e `InscricaoRepository` com os métodos da seção 2.4.
+- [ ] Esqueleto do `README.md` (seções exigidas pelo PDF, ainda vazias).
+
+### As duas
+- [ ] Revisar as entidades uma da outra (PR cruzado).
+- [ ] Confirmar a seção 2 deste arquivo. Ajustem o que quiserem e commitem.
+
+### Como rodar em desenvolvimento
+
+Pré-requisitos: Java 21 e Docker (o seu usuário precisa ter permissão no Docker).
+
+```bash
+docker compose up -d db     # PostgreSQL em localhost:5432 (banco, usuário e senha: eventif)
+./mvnw spring-boot:run      # aplicação em http://localhost:8080  (no Windows: mvnw.cmd)
+./mvnw test                 # testes com H2, não precisam do PostgreSQL
+```
+
+Para usar outro banco, defina `DB_URL`, `DB_USER` e `DB_PASSWORD`. Enquanto N1 não estiver pronta, todas as rotas estão liberadas.
+
+---
+
+## 4. Tarefas de Nayra
+
+Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 destravam os testes de Julia**; a meta é 26/11.
+
+### N1. Segurança base — RS01, RS02, RS03, RS04, RS07 (~4h)
+- [ ] Substituir o `SecurityConfig` provisório da Fase 0 (que libera tudo) por um com `SecurityFilterChain`: `formLogin` com `/login` própria, logout, regras da tabela 2.1 e `anyRequest().authenticated()`.
+- [ ] Bean `BCryptPasswordEncoder`.
+- [ ] `UserDetailsService` que carrega o usuário do banco pelo email, respeita `ativo` e usa os nomes dos perfis como authorities.
+- [ ] Páginas de erro `403` e `404`. Confirmar que nenhum handler global captura `AccessDeniedException`.
+- [ ] Menu com `sec:authorize` (RS07): o fragment já existe no layout da Fase 0. Falta conferir com cada perfil logado (visitante, participante, organizador, admin).
+- **Pronto quando:** visitante em `/organizador/eventos` vai para o login. PARTICIPANTE na mesma URL recebe 403. Cada perfil vê só o seu menu.
+
+### N2. Conta — RF01, RF02, RN01 (~2h)
+- [ ] Form de cadastro com `@NotBlank nome`, `@Email email` e `@Size(min = 6) senha`.
+- [ ] `UsuarioService.cadastrar`: RN01 (email duplicado lança `BusinessException`), senha com BCrypt, perfil PARTICIPANTE e `ativo = true`.
+- [ ] Templates `/cadastro` e `/login`, com mensagens de erro de login e de logout.
+- **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra.
+
+### N3. Seed de usuários e categorias — RT04 (parte) (~1h)
+- [ ] `SeedUsuarios` com `@Order(1)`: os 3 perfis, os 3 usuários da tabela 2.3 e 2 categorias.
+- [ ] Passar a Julia as credenciais finais para o README.
+
+### N4. Administração — RF03, RF04, tela 10 (~5h)
+- [ ] `CategoriaService` com CRUD completo. Template `admin/categorias` com lista e formulário, `@NotBlank nome`.
+- [ ] Bloquear a exclusão de categoria que tem eventos (`BusinessException` em vez de erro 500).
+- [ ] `admin/usuarios`: listar usuários e botão conceder ou retirar ORGANIZADOR.
+- [ ] Regras do service: conceder troca PARTICIPANTE por ORGANIZADOR, retirar volta a PARTICIPANTE e o perfil ADMIN não pode ser alterado.
+
+### N5. Inscrições — RF10, RF11, RF12, RF13, RN03–RN06, RS06 (~8,5h)
+- [ ] **RF10** `GET /eventos/{id}`: só evento PUBLICADO (outro status dá 404). Lista as atividades com vagas restantes (`vagas − countByAtividadeId`). Botão "Inscrever-se" só para PARTICIPANTE.
+- [ ] **RF11** `InscricaoService.inscrever(email, atividadeId)`:
+  - [ ] RN03: evento PUBLICADO.
+  - [ ] RN04: sem inscrição duplicada; tratar também a violação da restrição única.
+  - [ ] RN05: vagas esgotadas. Usar `@Lock(PESSIMISTIC_WRITE)` na busca da atividade para duas inscrições simultâneas não estourarem a vaga.
+  - [ ] Mensagem clara para cada regra.
+- [ ] **RF12** `POST /inscricoes/{id}/cancelar`: busca por `id` **e** usuário da sessão (RS06; inscrição de outro usuário não pode ser cancelada). RN06: só antes do início da atividade.
+- [ ] **RF13** `GET /inscricoes`: lista só as do usuário logado, com presença (Sim, Não, Aguardando). Link para `/certificados/{eventoId}` quando o evento está ENCERRADO e há presença.
+- **Pronto quando:** não existe forma de ver ou cancelar a inscrição de outro usuário, nem de inscrever em RASCUNHO, duplicado ou sem vaga.
+
+### N6. Docker — critério README e execução (~2h)
+- [ ] `Dockerfile` multi-stage (build com Maven, execução com JRE 21).
+- [ ] `docker-compose.yml` com a aplicação e o Postgres: volume, `healthcheck` e `depends_on`. Já existe um compose só com o banco (Fase 0); acrescentar o serviço da aplicação.
+- [ ] Testar `docker compose up` em um clone limpo e passar a Julia as variáveis de ambiente.
+
+### N7. Extra EX02 — sem horários sobrepostos (~1,5h)
+- [ ] Query de sobreposição: atividades do usuário com `inicio < novoFim AND fim > novoInicio`.
+- [ ] Chamar a query no `InscricaoService.inscrever` e lançar `BusinessException` com a atividade conflitante na mensagem.
+- Só vale se o obrigatório já estiver funcionando.
+
+---
+
+## 5. Tarefas de Julia
+
+Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J3 não dependem de login, então podem começar já.
+
+### J2. Home pública — RF09, tela 1 (~3h)
+- [ ] `EventoService.listarPublicados(categoriaId, pageable)` usando `findByStatus` e `findByStatusAndCategoriaId`.
+- [ ] `GET /` com paginação (`page`, tamanho configurável, sugestão 6), select de categorias e botões de página que preservam o filtro.
+- [ ] Cards com título, local, datas e categoria. Link para `/eventos/{id}`.
+- **Pronto quando:** só aparecem eventos PUBLICADOS, o filtro funciona entre páginas e a página inicial não exige login.
+
+### J3. Eventos do organizador — RF05, RF06, RN02 (evento), RS05, telas 6 e 7 (~6h)
+- [ ] Form do evento: `@NotBlank titulo`, `@NotNull dataInicio` e `dataFim`, categoria obrigatória.
+- [ ] `/organizador/eventos`: lista só os eventos do organizador logado. Rotas para novo, editar e excluir.
+- [ ] O evento nasce em RASCUNHO e o organizador vem da sessão.
+- [ ] **RS05:** método `buscarDoOrganizador(id, email)` que lança `AccessDeniedException` quando o evento é de outro organizador. Usar em **todo** endpoint que recebe id de evento, atividade ou inscritos.
+- [ ] RN02: `dataFim ≥ dataInicio`. Ao editar as datas, revalidar as atividades já cadastradas.
+- [ ] **RF06** publicar (RASCUNHO → PUBLICADO) e encerrar (PUBLICADO → ENCERRADO). Transição inválida lança `BusinessException`.
+- [ ] Decisão sugerida: só permitir excluir evento em RASCUNHO, para não perder inscrições.
+- **Pronto quando:** trocar o id na URL por um evento de outro organizador dá 403 em ver, editar, excluir, publicar e encerrar.
+
+### J4. Atividades — RF07, RN02 (atividade), tela 8 (~4h)
+- [ ] `/organizador/eventos/{id}/atividades`: lista, criar, editar e excluir.
+- [ ] Form: `@NotBlank titulo` e `ministrante`, `tipo` (select do enum), `@Positive vagas` e `cargaHoraria`.
+- [ ] RN02: `fim > inicio` e ambos dentro de `[evento.dataInicio, evento.dataFim]`.
+- [ ] Dono do evento verificado pelo método de J3 (RS05).
+- [ ] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`).
+
+### J5. Inscritos e presença — RF08, tela 9 (~2,5h)
+- [ ] `GET /organizador/atividades/{id}/inscritos` com um checkbox `presente` por inscrito.
+- [ ] `POST` que salva a presença em lote: os marcados ficam `true`, os desmarcados `false`.
+- [ ] Verificar o dono do evento da atividade (RS05).
+
+### J6. Certificado — RF14, RN07, tela 5 (~3h)
+- [ ] `CertificadoService.gerar(email, eventoId)`: RN07 (evento ENCERRADO e pelo menos uma presença, senão `BusinessException`).
+- [ ] `GET /certificados/{eventoId}` com nome do participante (da sessão), evento, atividades com presença, carga horária de cada uma e total de horas.
+- [ ] Template imprimível com `@media print`, que esconde menu e botões e tem um botão "Imprimir".
+
+### J7. Seed de eventos e atividades — RT04 (parte) (~1h)
+- [ ] `SeedEventos` com `@Order(2)`: 2 eventos do `organizador@eventif.com`, cada um com 2 ou 3 atividades.
+- [ ] Sugestão: um evento PUBLICADO com atividades futuras e outro ENCERRADO, com inscrição e presença do `participante@eventif.com`. Assim o certificado já pode ser demonstrado.
+
+### J8. Extra EX04 — testes JUnit (~2,5h)
+- [ ] Testes de service com JUnit e Mockito (sem banco). Cobrir pelo menos 3 regras: RN02 (datas do evento), RN07 (certificado sem presença) e RN05 (vaga esgotada, no service de Nayra). Os casos e as mensagens esperadas estão na seção 9.
+- [ ] `mvn test` passando.
+
+### J9. README — RT05 e critério de execução (~1,5h)
+- [ ] Conteúdo mínimo exigido: nome do projeto e integrantes, link do vídeo, pré-requisitos (versões de Java e Docker), passo a passo com `docker compose up` e a URL de acesso.
+- [ ] Também: variáveis de ambiente, usuários de teste e senhas, estrutura de pacotes, extras implementados e o que faltou.
+- [ ] Seção "Sem Docker" com o passo a passo manual completo.
+- [ ] Validar tudo em um clone limpo, seguindo **só** o README.
+
+---
+
+## 6. Tarefas conjuntas
+
+### Integração, 30/11
+- [ ] Todas as features na `main`, aplicação subindo do zero com o seed.
+- [ ] Roteiro de teste de ponta a ponta com os 4 perfis (visitante, participante, organizador, admin).
+- [ ] Testes de segurança:
+  - [ ] Visitante em `/organizador/**` e `/admin/**` vai para o login.
+  - [ ] PARTICIPANTE em `/organizador/**` e `/admin/**` recebe 403.
+  - [ ] Organizador A troca o id e tenta alterar evento de B: 403.
+  - [ ] Participante A tenta cancelar inscrição de B: negado.
+- [ ] Conferir que não há `target/`, `.idea/` nem senha real versionados.
+
+### Vídeo (máximo 10 min), 02/12
+Os dois aparecem ou narram.
+
+| Tempo | Conteúdo | Quem |
+|---|---|---|
+| ~3 min | Fluxos de participante e admin | Nayra |
+| ~3 min | Fluxo do organizador | Julia |
+| ~1,5 min | Segurança: acesso negado por perfil e 403 trocando o id | as duas |
+| ~2,5 min | Código: entidades, `SecurityConfig` e onde estão as regras nos services | cada uma explica a parte que construiu |
+
+### Preparação da arguição, 02/12
+O fator F multiplica a nota final, e as perguntas cobrem qualquer parte do código.
+- [ ] 1h: cada uma explica à outra o bloco que não escreveu (mapeamentos JPA, `SecurityConfig`, regras de negócio, templates).
+- [ ] Cada uma consegue explicar sem consultar: relacionamentos, `UserDetailsService`, `SecurityFilterChain`, ownership do RS05 e RS06, e a paginação do RF09.
+
+### Entrega, 03/12
+- [ ] Link do vídeo no README.
+- [ ] Tag `final` criada e enviada (`git tag final && git push origin final`).
+- [ ] Link do repositório enviado pelo ambiente da disciplina. Se o repositório for privado, dar acesso ao professor.
+
+---
+
+## 7. Cronograma
+
+| Data | Nayra | Julia |
+|---|---|---|
+| 24–25/11 | Fase 0 | Fase 0 |
+| 25–26/11 | N1, N2, N3 (destrava os testes) | J2, começo de J3 |
+| 27–28/11 | N4, início de N5 | J3, J4 |
+| 29/11 | N5 | J5, J6 |
+| 30/11 | Integração | Integração |
+| 01/12 | N6 (Docker), N7 | J7, J8, J9 (README e clone limpo) |
+| 02/12 | Revisão cruzada, vídeo, preparação da arguição | Revisão cruzada, vídeo, preparação da arguição |
+| 03/12 | Tag `final` e envio | Tag `final` e envio |
+
+---
+
+## 8. Mapa de cobertura
+
+Marquem cada linha no final, depois de testar na tela.
+
+| Requisito | Responsável | Requisito | Responsável |
+|---|---|---|---|
+| RF01, RF02 | Nayra (N2) | RN01 | Nayra (N2) |
+| RF03, RF04 | Nayra (N4) | RN02 | Julia (J3, J4) |
+| RF05, RF06 | Julia (J3) | RN03–RN06 | Nayra (N5) |
+| RF07 | Julia (J4) | RN07 | Julia (J6) |
+| RF08 | Julia (J5) | RS01–RS04, RS07 | Nayra (N1) |
+| RF09 | Julia (J2) | RS05 | Julia (J3) |
+| RF10–RF13 | Nayra (N5) | RS06 | Nayra (N5) |
+| RF14 | Julia (J6) | RT01, RT03, RI02, RI03 | as duas |
+| RT02 | as duas (derivada e paginada em J2) | RT04 | Nayra (N3) e Julia (J7) |
+| RT05 | Julia (J9) com Docker de Nayra (N6) | RI01 | Nayra (Fase 0) |
+| EX02 | Nayra (N7) | EX04 | Julia (J8) |
+
+---
+
+## 9. Casos das regras de negócio
+
+Cada linha é um caso a implementar e testar: a situação, o resultado esperado e a mensagem exata que o usuário vê. Usem como:
+- **Guia de implementação:** a mensagem entra no `BusinessException` do service.
+- **Testes do EX04:** cada linha vira um teste JUnit.
+- **Roteiro do vídeo:** os casos de erro são o que mostrar na demonstração.
+
+### Decisões que estes casos assumem (mudem na Fase 0 se quiserem)
+
+1. **Datas:** `Evento.dataInicio` e `dataFim` são `LocalDate` (o evento dura dias). `Atividade.inicio` e `fim` são `LocalDateTime`. "Dentro do período do evento" significa: a data de início da atividade é maior ou igual a `dataInicio` e a data de fim é menor ou igual a `dataFim`.
+2. **Cancelar inscrição apaga o registro.** Assim a vaga é liberada e a pessoa pode se inscrever de novo.
+3. **Email normalizado** (`trim` e minúsculas) no cadastro e no login.
+4. **Inscrição de outro usuário (RS06) dá 403**, igual ao RS05 (`findByIdAndUsuarioEmail(...).orElseThrow(AccessDeniedException)`).
+5. **Vagas restantes** = `vagas` − número de inscrições da atividade. Sem lista de espera.
+
+### RN01 — Email único (`UsuarioService.cadastrar`) — Nayra
+
+| Situação | Resultado | Mensagem |
+|---|---|---|
+| Email novo | Conta criada com ROLE_PARTICIPANTE e `ativo = true`; vai para `/login` | `Conta criada com sucesso! Faça login.` |
+| Email já cadastrado | Não cria | `Já existe uma conta com este e-mail.` |
+| Mesmo email com maiúsculas (`Ana@x.com` e `ana@x.com`) | Tratado como duplicado | `Já existe uma conta com este e-mail.` |
+| Duas requisições simultâneas com o mesmo email | Só uma conta é criada; a outra mostra a mensagem acima, sem erro 500 (a coluna `email` tem restrição `unique`) | `Já existe uma conta com este e-mail.` |
+
+### RN02 — Datas de evento e atividade (`EventoService`, `AtividadeService`) — Julia
+
+| Situação | Resultado | Mensagem |
+|---|---|---|
+| Evento com `dataFim` = `dataInicio` | Aceita | `Evento salvo com sucesso.` |
+| Evento com `dataFim` anterior a `dataInicio` | Rejeita | `A data de fim não pode ser anterior à data de início.` |
+| Editar o evento e encolher o período, deixando uma atividade fora | Rejeita | `Existem atividades fora do novo período do evento.` |
+| Atividade com `fim` igual ou anterior a `inicio` | Rejeita | `O fim da atividade deve ser posterior ao início.` |
+| Atividade que começa antes do evento ou termina depois dele | Rejeita | `A atividade deve estar dentro do período do evento (dd/MM/yyyy a dd/MM/yyyy).` |
+| Atividade dentro do período, inclusive no primeiro e no último dia | Aceita | `Atividade salva com sucesso.` |
+
+### RN03 — Só se inscreve em evento PUBLICADO (`InscricaoService.inscrever`) — Nayra
+
+| Situação | Resultado | Mensagem |
+|---|---|---|
+| Atividade de evento PUBLICADO | Segue para as próximas regras | — |
+| Atividade de evento em RASCUNHO ou ENCERRADO (POST forjado) | Rejeita | `Este evento não está aberto para inscrições.` |
+| `atividadeId` inexistente | Rejeita | `Atividade não encontrada.` |
+
+### RN04 — Sem inscrição duplicada — Nayra
+
+| Situação | Resultado | Mensagem |
+|---|---|---|
+| Primeira inscrição na atividade | Cria | `Inscrição realizada com sucesso!` |
+| Já inscrito na mesma atividade | Rejeita | `Você já está inscrito nesta atividade.` |
+| Duplo clique ou duas requisições simultâneas | Só uma inscrição é criada; a outra mostra a mensagem acima, sem erro 500 (restrição única no banco) | `Você já está inscrito nesta atividade.` |
+| Cancelou e se inscreve de novo | Permitido (decisão 2) | `Inscrição realizada com sucesso!` |
+
+### RN05 — Vagas (`InscricaoService.inscrever`) — Nayra
+
+| Situação | Resultado | Mensagem |
+|---|---|---|
+| Vagas restantes maior que 0 | Cria a inscrição; as vagas restantes caem em 1 | `Inscrição realizada com sucesso!` |
+| Vagas restantes igual a 0 | Rejeita | `Vagas esgotadas para esta atividade.` |
+| Duas pessoas disputam a última vaga ao mesmo tempo | Só uma entra (`PESSIMISTIC_WRITE`); a outra recebe a mensagem de esgotado | `Vagas esgotadas para esta atividade.` |
+| Cancelamento de uma inscrição | A vaga volta a ficar disponível | — |
+
+### RN06 — Cancelamento só antes do início (`InscricaoService.cancelar`) — Nayra
+
+| Situação | Resultado | Mensagem |
+|---|---|---|
+| Agora é anterior ao `inicio` da atividade | Apaga a inscrição | `Inscrição cancelada.` |
+| Agora é igual ou posterior ao `inicio` | Rejeita | `Não é possível cancelar: a atividade já começou.` |
+| Inscrição de outro usuário (RS06) | 403, sem mensagem de regra | — |
+| Id de inscrição inexistente | 403 (decisão 4) | — |
+
+### RN07 — Certificado (`CertificadoService.gerar`) — Julia
+
+| Situação | Resultado | Mensagem |
+|---|---|---|
+| Evento ENCERRADO e pelo menos uma presença do usuário | Mostra o certificado só com as atividades com presença e o total de horas (soma de `cargaHoraria`) | — |
+| Evento ENCERRADO, mas o usuário não tem presença em nenhuma atividade (inclui quem nem se inscreveu) | Rejeita | `Você não tem presença registrada neste evento.` |
+| Evento PUBLICADO ou RASCUNHO | Rejeita | `O certificado só fica disponível após o encerramento do evento.` |
+| `eventoId` inexistente | 404 | — |
+
+### Regras auxiliares (não numeradas no PDF, mas evitam erro 500 na demonstração)
+
+| Situação | Responsável | Mensagem |
+|---|---|---|
+| Publicar evento que não está em RASCUNHO | Julia | `Só é possível publicar um evento em rascunho.` |
+| Encerrar evento que não está PUBLICADO | Julia | `Só é possível encerrar um evento publicado.` |
+| Excluir evento que não está em RASCUNHO | Julia | `Só é possível excluir eventos em rascunho.` |
+| Reduzir `vagas` abaixo do número de inscritos | Julia | `As vagas não podem ser menores que o número de inscritos (N).` |
+| Excluir atividade que tem inscrições | Julia | `Não é possível excluir uma atividade com inscrições.` |
+| Excluir categoria que tem eventos | Nayra | `Não é possível excluir uma categoria que possui eventos.` |
+| Retirar ou conceder perfil a um ADMIN | Nayra | `O perfil de um administrador não pode ser alterado.` |
+
+### Validação por campo (RT03) — as duas
+
+Estas mensagens aparecem com `th:errors` ao lado do campo. Não chegam ao service.
+
+| Anotação | Mensagem |
+|---|---|
+| `@NotBlank` / `@NotNull` | `Campo obrigatório.` |
+| `@Email` | `E-mail inválido.` |
+| `@Size(min = 6)` na senha | `A senha deve ter pelo menos 6 caracteres.` |
+| `@Positive` em `vagas` e `cargaHoraria` | `Deve ser maior que zero.` |
+
+### Testes JUnit do EX04 (sugestão de Julia, J8)
+
+Três testes bastam para o extra. Estes são os mais baratos e cobrem serviços diferentes:
+- **RN02:** evento com `dataFim` anterior a `dataInicio` lança `BusinessException`.
+- **RN05:** atividade com 0 vagas restantes lança `BusinessException` na inscrição.
+- **RN07:** evento ENCERRADO sem presença lança `BusinessException` ao gerar o certificado.
+
+Se sobrar tempo, acrescentem RN04 e RN06.

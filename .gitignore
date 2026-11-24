@@ -1,0 +1,25 @@
+# Build
+target/
+build/
+*.class
+*.log
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# Maven wrapper (jar de versões antigas do wrapper)
+.mvn/wrapper/maven-wrapper.jar
+
+# Segredos e configurações locais
+.env
+.claude/settings.local.json
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

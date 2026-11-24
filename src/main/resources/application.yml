@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: eventif
+
+  # Conexão com o PostgreSQL. Cada valor pode ser trocado por variável de ambiente;
+  # os padrões abaixo funcionam com o banco do docker-compose.yml (porta 5432 no host).
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/eventif}
+    username: ${DB_USER:eventif}
+    password: ${DB_PASSWORD:eventif}
+
+  jpa:
+    hibernate:
+      # "update" cria e ajusta as tabelas a partir das entidades (sem migrations neste trabalho).
+      ddl-auto: update
+    # Mantido ligado de propósito: os templates acessam relacionamentos lazy (ex.: atividades do evento)
+    # e, com false, isso lançaria LazyInitializationException.
+    open-in-view: true
+
+server:
+  port: 8080

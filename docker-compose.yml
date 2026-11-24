@@ -1,0 +1,22 @@
+# Banco de desenvolvimento: `docker compose up -d db`.
+# A tarefa N6 (Nayra) acrescenta aqui o serviço da aplicação.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: eventif-db
+    environment:
+      POSTGRES_DB: eventif
+      POSTGRES_USER: eventif
+      POSTGRES_PASSWORD: eventif   # senha de desenvolvimento, não é segredo real
+    ports:
+      - "5432:5432"                # se a 5432 do host estiver ocupada, use "5433:5432" e ajuste o DB_URL
+    volumes:
+      - eventif-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventif -d eventif"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  eventif-db-data:
