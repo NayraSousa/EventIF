@@ -102,11 +102,11 @@ Os dois blocos abaixo são feitos em paralelo e revisados uma pela outra. Ningu�
 - [x] Provisórios para o projeto subir: `SecurityConfig` que **libera todas as rotas** (N1 substitui), `HomeController` e `index.html` (J2 substitui) e um teste que sobe o contexto com H2 (`./mvnw test`).
 
 ### Julia (~3h)
-- [ ] Enums `StatusEvento` e `TipoAtividade` com `@Enumerated(EnumType.STRING)`.
-- [ ] Entidades `Evento`, `Atividade` e `Inscricao`: relacionamentos do PDF, restrição única (`usuario_id`, `atividade_id`) em `Inscricao`. Tipos de data: `LocalDate` em `Evento.dataInicio` e `dataFim`; `LocalDateTime` em `Atividade.inicio` e `fim` e em `Inscricao.dataHora` (ver decisão 1 da seção 9).
-- [ ] Em `Categoria` (que já existe, é de Nayra), acrescentar `@OneToMany(mappedBy = "categoria") List<Evento> eventos`, junto com a entidade `Evento`. Há um TODO na classe. `Usuario` também já existe, para o `@ManyToOne` do organizador.
-- [ ] Repositories `EventoRepository`, `AtividadeRepository` e `InscricaoRepository` com os métodos da seção 2.4.
-- [ ] Esqueleto do `README.md` (seções exigidas pelo PDF, ainda vazias).
+- [x] Enums `StatusEvento` e `TipoAtividade` com `@Enumerated(EnumType.STRING)`.
+- [x] Entidades `Evento`, `Atividade` e `Inscricao`: relacionamentos do PDF, restrição única (`usuario_id`, `atividade_id`) em `Inscricao`. Tipos de data: `LocalDate` em `Evento.dataInicio` e `dataFim`; `LocalDateTime` em `Atividade.inicio` e `fim` e em `Inscricao.dataHora` (ver decisão 1 da seção 9).
+- [x] Em `Categoria` (que já existe, é de Nayra), acrescentar `@OneToMany(mappedBy = "categoria") List<Evento> eventos`, junto com a entidade `Evento`. Há um TODO na classe. `Usuario` também já existe, para o `@ManyToOne` do organizador.
+- [x] Repositories `EventoRepository`, `AtividadeRepository` e `InscricaoRepository` com os métodos da seção 2.4.
+- [x] Esqueleto do `README.md` (seções exigidas pelo PDF, ainda vazias).
 
 ### As duas
 - [ ] Revisar as entidades uma da outra (PR cruzado).
