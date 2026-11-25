@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PROVISÓRIO (Fase 0): a tarefa J2 (Julia) troca por a lista de eventos publicados (RF09). -->
+<!-- RF09, tela 1: eventos publicados com filtro por categoria e paginação. Dados vêm do HomeController. -->
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Eventos')}"></head>
 <body>
@@ -8,9 +8,76 @@
 <main class="container">
     <div th:replace="~{fragments/layout :: mensagens}"></div>
 
-    <h1>EventIF</h1>
-    <p class="lead">Sistema de Gestão de Eventos Acadêmicos.</p>
-    <p class="text-muted">Página inicial provisória: a lista de eventos publicados vem na tarefa J2.</p>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+            <h1 class="h2 mb-1">Eventos</h1>
+            <p class="text-muted mb-0">Eventos acadêmicos com inscrições abertas.</p>
+        </div>
+
+        <!-- GET: o filtro fica na URL. Trocar de categoria volta para a primeira página. -->
+        <form th:action="@{/}" method="get" class="d-flex gap-2">
+            <label for="categoria" class="visually-hidden">Categoria</label>
+            <select id="categoria" name="categoria" class="form-select">
+                <option value="">Todas as categorias</option>
+                <option th:each="c : ${categorias}"
+                        th:value="${c.id}"
+                        th:text="${c.nome}"
+                        th:selected="${c.id == categoriaSelecionada}">Categoria</option>
+            </select>
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+        </form>
+    </div>
+
+    <div class="alert alert-info" th:if="${eventos.empty}">
+        Nenhum evento publicado<span th:if="${categoriaSelecionada != null}"> nesta categoria</span>.
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4" th:unless="${eventos.empty}">
+        <div class="col" th:each="evento : ${eventos.content}">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <span class="badge text-bg-secondary mb-2" th:text="${evento.categoria.nome}">Categoria</span>
+                    <h2 class="h5 card-title" th:text="${evento.titulo}">Título do evento</h2>
+                    <p class="card-text text-muted mb-1" th:if="${evento.local}" th:text="${evento.local}">Local</p>
+                    <p class="card-text mb-0">
+                        <span th:text="${#temporals.format(evento.dataInicio, 'dd/MM/yyyy')}">01/12/2026</span>
+                        <th:block th:if="${evento.dataFim != evento.dataInicio}">
+                            a <span th:text="${#temporals.format(evento.dataFim, 'dd/MM/yyyy')}">03/12/2026</span>
+                        </th:block>
+                    </p>
+                </div>
+                <div class="card-footer bg-transparent border-top-0">
+                    <a class="btn btn-primary btn-sm" th:href="@{/eventos/{id}(id=${evento.id})}">Ver detalhes</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paginação: cada link repete a categoria escolhida para o filtro valer em todas as páginas. -->
+    <nav class="mt-4" aria-label="Páginas de eventos" th:if="${eventos.totalPages > 1}">
+        <ul class="pagination justify-content-center">
+            <li class="page-item" th:classappend="${eventos.first} ? 'disabled'">
+                <a class="page-link"
+                   th:href="${categoriaSelecionada != null}
+                            ? @{/(page=${eventos.number - 1}, categoria=${categoriaSelecionada})}
+                            : @{/(page=${eventos.number - 1})}">Anterior</a>
+            </li>
+            <li class="page-item" th:each="i : ${#numbers.sequence(0, eventos.totalPages - 1)}"
+                th:classappend="${i == eventos.number} ? 'active'">
+                <a class="page-link" th:text="${i + 1}"
+                   th:attr="aria-current=${i == eventos.number} ? 'page'"
+                   th:href="${categoriaSelecionada != null}
+                            ? @{/(page=${i}, categoria=${categoriaSelecionada})}
+                            : @{/(page=${i})}">1</a>
+            </li>
+            <li class="page-item" th:classappend="${eventos.last} ? 'disabled'">
+                <a class="page-link"
+                   th:href="${categoriaSelecionada != null}
+                            ? @{/(page=${eventos.number + 1}, categoria=${categoriaSelecionada})}
+                            : @{/(page=${eventos.number + 1})}">Próxima</a>
+            </li>
+        </ul>
+    </nav>
 </main>
 
 <footer th:replace="~{fragments/layout :: rodape}"></footer>
