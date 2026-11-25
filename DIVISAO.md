@@ -184,10 +184,11 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J3 não dependem de login, então podem começar já.
 
 ### J2. Home pública — RF09, tela 1 (~3h)
-- [ ] `EventoService.listarPublicados(categoriaId, pageable)` usando `findByStatus` e `findByStatusAndCategoriaId`.
-- [ ] `GET /` com paginação (`page`, tamanho configurável, sugestão 6), select de categorias e botões de página que preservam o filtro.
-- [ ] Cards com título, local, datas e categoria. Link para `/eventos/{id}`.
-- **Pronto quando:** só aparecem eventos PUBLICADOS, o filtro funciona entre páginas e a página inicial não exige login.
+- [x] `EventoService.listarPublicados(categoriaId, pageable)` usando `findByStatus` e `findByStatusAndCategoriaId` (com `@EntityGraph` na categoria, para não fazer uma consulta por card).
+- [x] `GET /` com paginação (`page`, tamanho em `eventif.home.tamanho-pagina`, padrão 6), ordenada por data de início, select de categorias e botões de página que preservam o filtro.
+- [x] Cards com título, local, datas e categoria. Link para `/eventos/{id}`.
+- [x] Testes em `HomeTests` (6): só PUBLICADOS, conteúdo do card, filtro, paginação com filtro, lista vazia e página negativa.
+- **Pronto quando:** só aparecem eventos PUBLICADOS, o filtro funciona entre páginas e a página inicial não exige login. ✔ Verificado nos testes.
 
 ### J3. Eventos do organizador — RF05, RF06, RN02 (evento), RS05, telas 6 e 7 (~6h)
 - [ ] Form do evento: `@NotBlank titulo`, `@NotNull dataInicio` e `dataFim`, categoria obrigatória.
