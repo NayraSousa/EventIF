@@ -4,6 +4,7 @@ import br.edu.ifce.eventif.model.Evento;
 import br.edu.ifce.eventif.model.StatusEvento;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -19,5 +20,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
     @EntityGraph(attributePaths = "categoria")
     Page<Evento> findByStatusAndCategoriaId(StatusEvento status, Long categoriaId, Pageable pageable);
 
-    List<Evento> findByOrganizadorEmail(String email);
+    // Lista "Meus eventos" (J3). O Sort define a ordem da tabela; a categoria vem junto pelo mesmo motivo acima.
+    @EntityGraph(attributePaths = "categoria")
+    List<Evento> findByOrganizadorEmail(String email, Sort sort);
 }

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- RF05, tela 7: novo evento e edição. eventoId nulo = novo. Dados vêm do OrganizadorEventoController. -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${eventoId == null ? 'Novo evento' : 'Editar evento'})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container" style="max-width: 720px;">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h3 mb-4" th:text="${eventoId == null} ? 'Novo evento' : 'Editar evento'">Novo evento</h1>
+
+    <!-- RI02: th:object liga o form ao EventoForm; th:errors mostra a mensagem de cada campo.
+         novalidate desliga a validação do navegador, para valer a do servidor (Bean Validation).
+         Não há campo de status nem de organizador: o service decide os dois. -->
+    <form th:action="${eventoId == null} ? @{/organizador/eventos} : @{/organizador/eventos/{id}(id=${eventoId})}"
+          th:object="${eventoForm}" method="post" novalidate>
+
+        <!-- Erros de regra de negócio (RN02), que não pertencem a um campo só. -->
+        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+            <p class="mb-0" th:each="erro : ${#fields.globalErrors()}" th:text="${erro}">Erro de regra</p>
+        </div>
+
+        <div class="mb-3">
+            <label for="titulo" class="form-label">Título</label>
+            <input type="text" th:field="*{titulo}" class="form-control" maxlength="150"
+                   th:classappend="${#fields.hasErrors('titulo')} ? 'is-invalid'">
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('titulo')}" th:errors="*{titulo}">Erro</div>
+        </div>
+
+        <div class="mb-3">
+            <label for="descricao" class="form-label">Descrição <span class="text-muted">(opcional)</span></label>
+            <textarea th:field="*{descricao}" class="form-control" rows="4" maxlength="2000"
+                      th:classappend="${#fields.hasErrors('descricao')} ? 'is-invalid'"></textarea>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('descricao')}" th:errors="*{descricao}">Erro</div>
+        </div>
+
+        <div class="mb-3">
+            <label for="local" class="form-label">Local <span class="text-muted">(opcional)</span></label>
+            <input type="text" th:field="*{local}" class="form-control" maxlength="150"
+                   th:classappend="${#fields.hasErrors('local')} ? 'is-invalid'">
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('local')}" th:errors="*{local}">Erro</div>
+        </div>
+
+        <div class="row">
+            <div class="col-sm-6 mb-3">
+                <label for="dataInicio" class="form-label">Data de início</label>
+                <input type="date" th:field="*{dataInicio}" class="form-control"
+                       th:classappend="${#fields.hasErrors('dataInicio')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('dataInicio')}" th:errors="*{dataInicio}">Erro</div>
+            </div>
+            <div class="col-sm-6 mb-3">
+                <label for="dataFim" class="form-label">Data de fim</label>
+                <input type="date" th:field="*{dataFim}" class="form-control"
+                       th:classappend="${#fields.hasErrors('dataFim')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('dataFim')}" th:errors="*{dataFim}">Erro</div>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label for="categoriaId" class="form-label">Categoria</label>
+            <select th:field="*{categoriaId}" class="form-select"
+                    th:classappend="${#fields.hasErrors('categoriaId')} ? 'is-invalid'">
+                <option value="">Selecione...</option>
+                <option th:each="c : ${categorias}" th:value="${c.id}" th:text="${c.nome}">Categoria</option>
+            </select>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('categoriaId')}" th:errors="*{categoriaId}">Erro</div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Salvar</button>
+            <a class="btn btn-outline-secondary" th:href="@{/organizador/eventos}">Cancelar</a>
+        </div>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>

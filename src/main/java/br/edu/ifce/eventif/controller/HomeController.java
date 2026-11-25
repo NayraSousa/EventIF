@@ -44,7 +44,7 @@ public class HomeController {
         Page<Evento> eventos = eventoService.listarPublicados(categoria, pageable);
 
         model.addAttribute("eventos", eventos);
-        model.addAttribute("categorias", eventoService.listarCategoriasDoFiltro());
+        model.addAttribute("categorias", eventoService.listarCategorias());
         model.addAttribute("categoriaSelecionada", categoria);
         return "index";
     }
