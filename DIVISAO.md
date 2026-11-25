@@ -147,8 +147,10 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra.
 
 ### N3. Seed de usuários e categorias — RT04 (parte) (~1h)
-- [ ] `SeedUsuarios` com `@Order(1)`: os 3 perfis, os 3 usuários da tabela 2.3 e 2 categorias.
-- [ ] Passar a Julia as credenciais finais para o README.
+- [x] `SeedUsuarios` (`config/`, `CommandLineRunner` com `@Order(1)`): os 3 perfis, os 3 usuários da tabela 2.3 (um perfil cada, senha com BCrypt) e as categorias "Semana de Curso" e "Congresso". É idempotente: perfis e usuários só são criados se não existirem, e as categorias só entram com a tabela vazia.
+- [x] Constantes públicas para o `SeedEventos` da Julia usar: `SeedUsuarios.EMAIL_ORGANIZADOR`, `EMAIL_PARTICIPANTE`, `CATEGORIA_SEMANA` e `CATEGORIA_CONGRESSO`.
+- [x] Testes em `SeedUsuariosTests` (6), incluindo rodar o seed duas vezes sem duplicar e login com os três usuários.
+- [ ] Passar a Julia as credenciais finais para o README. São as da tabela 2.3, sem mudança.
 
 ### N4. Administração — RF03, RF04, tela 10 (~5h)
 - [ ] `CategoriaService` com CRUD completo. Template `admin/categorias` com lista e formulário, `@NotBlank nome`.
