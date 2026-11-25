@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Entrar')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container" style="max-width: 420px;">
+    <!-- Flash vindo de outras ações, ex.: "Conta criada com sucesso! Faça login." (N2) -->
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h3 mb-4">Entrar</h1>
+
+    <!-- Parâmetros definidos na SecurityConfig (failureHandler e logoutSuccessUrl) -->
+    <div class="alert alert-danger" th:if="${param.erro}">E-mail ou senha inválidos.</div>
+    <div class="alert alert-warning" th:if="${param.inativo}">Esta conta está desativada. Procure a administração.</div>
+    <div class="alert alert-success" th:if="${param.logout}">Você saiu do sistema.</div>
+
+    <!-- th:action acrescenta o token CSRF; os nomes dos campos batem com usernameParameter/passwordParameter -->
+    <form th:action="@{/login}" method="post">
+        <div class="mb-3">
+            <label for="email" class="form-label">E-mail</label>
+            <input type="email" id="email" name="email" class="form-control"
+                   required autofocus autocomplete="username">
+        </div>
+        <div class="mb-3">
+            <label for="senha" class="form-label">Senha</label>
+            <input type="password" id="senha" name="senha" class="form-control"
+                   required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Entrar</button>
+    </form>
+
+    <p class="mt-3 text-center">
+        Não tem conta? <a th:href="@{/cadastro}">Criar conta</a>
+    </p>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>

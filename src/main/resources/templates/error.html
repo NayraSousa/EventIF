@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- Página de erro genérica (qualquer status sem template próprio em templates/error/, ex.: 500).
+     Substitui a "Whitelabel Error Page" do Spring Boot. -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Erro')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container text-center py-5">
+    <h1 class="display-4" th:text="${status}">500</h1>
+    <p class="lead">Ocorreu um erro inesperado.</p>
+    <p class="text-muted">Tente novamente. Se o problema continuar, avise a organização.</p>
+    <a class="btn btn-primary" th:href="@{/}">Voltar para o início</a>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>
