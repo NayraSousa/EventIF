@@ -141,10 +141,12 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - **Pronto quando:** visitante em `/organizador/eventos` vai para o login. PARTICIPANTE na mesma URL recebe 403. Cada perfil vê só o seu menu. ✔ Verificado nos testes e na aplicação rodando.
 
 ### N2. Conta — RF01, RF02, RN01 (~2h)
-- [ ] Form de cadastro com `@NotBlank nome`, `@Email email` e `@Size(min = 6) senha`.
-- [ ] `UsuarioService.cadastrar`: RN01 (email duplicado lança `BusinessException`), senha com BCrypt, perfil PARTICIPANTE e `ativo = true`.
-- [ ] Template `/cadastro` com erros por campo. O `/login` já foi feito na N1 e mostra o flash `sucesso` do cadastro.
-- **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra.
+- [x] `dto/CadastroForm` com `@NotBlank`, `@Email` e `@Size` (mínimo 6 na senha), mais tamanhos máximos: nome 100, email 150 e senha 72, que é o limite do BCrypt. Sem esses máximos, as entradas longas viravam erro 500.
+- [x] `UsuarioService.cadastrar`: RN01 (email duplicado, inclusive com maiúsculas diferentes, lança `BusinessException`), senha com BCrypt, perfil PARTICIPANTE e `ativo = true`. Cadastros simultâneos com o mesmo email são barrados pela restrição `unique` e mostram a mesma mensagem.
+- [x] `UsuarioService.normalizarEmail`: usado no cadastro e no login, para os dois compararem igual.
+- [x] `CadastroController` e `cadastro.html` com `th:object`/`th:field` e erros por campo (RI02). Email repetido aparece no campo, sem redirect, para não perder o que foi digitado. A senha nunca volta preenchida. Sucesso vai para `/login` com flash (RI03).
+- [x] Testes: `UsuarioServiceTests` (4) e `CadastroTests` (10).
+- **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra. ✔ Verificado nos testes.
 
 ### N3. Seed de usuários e categorias — RT04 (parte) (~1h)
 - [x] `SeedUsuarios` (`config/`, `CommandLineRunner` com `@Order(1)`): os 3 perfis, os 3 usuários da tabela 2.3 (um perfil cada, senha com BCrypt) e as categorias "Semana de Curso" e "Congresso". É idempotente: perfis e usuários só são criados se não existirem, e as categorias só entram com a tabela vazia.
