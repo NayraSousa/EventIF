@@ -200,14 +200,19 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] RN02: `dataFim ≥ dataInicio` (evento de um dia é aceito). Ao editar as datas, as atividades já cadastradas são revalidadas. Erros de regra aparecem no topo do formulário, sem perder o que foi digitado.
 - [x] **RF06** publicar (RASCUNHO → PUBLICADO) e encerrar (PUBLICADO → ENCERRADO). Transição inválida lança `BusinessException` com a mensagem da seção 9. A lista só mostra os botões válidos para cada status.
 - [x] Excluir só em RASCUNHO (as atividades saem junto, por cascade).
-- [x] Testes em `OrganizadorEventoTests` (12): lista por dono, criação em RASCUNHO com campos forjados ignorados, validação por campo, RN02 (fim antes do início, evento de um dia, encolher o período com atividade fora), edição, publicar/encerrar, transições inválidas, excluir, 403 em todas as rotas e 404 para id inexistente.
-- **Pronto quando:** trocar o id na URL por um evento de outro organizador dá 403 em ver, editar, excluir, publicar e encerrar. ✔ Verificado nos testes. (Ver o evento = página de atividades, que vem na J4; o botão "Atividades" da lista dá 404 até lá.)
+- [x] Evento ENCERRADO não pode ser editado (`buscarParaEdicao`), porque os certificados (RN07) saem dele. O botão "Editar" some da lista e a URL direta volta para a lista com mensagem.
+- [x] Publicar exige pelo menos uma atividade, para não aparecer na home um evento sem nada em que se inscrever. **Até a J4 existir, só dá para publicar pelo seed ou pelo banco.**
+- [x] O botão "Atividades" da lista fica de fora até a J4, para não levar a um 404.
+- [x] Testes em `OrganizadorEventoTests` (15): lista por dono, criação em RASCUNHO com campos forjados ignorados, validação por campo, RN02 (fim antes do início, evento de um dia, encolher o período com atividade fora), edição, publicar/encerrar, publicar sem atividade, editar encerrado, transições inválidas, excluir, 403 em todas as rotas e 404 para id inexistente.
+- **Pronto quando:** trocar o id na URL por um evento de outro organizador dá 403 em ver, editar, excluir, publicar e encerrar. ✔ Verificado nos testes. (Ver o evento = página de atividades, que vem na J4.)
 
 ### J4. Atividades — RF07, RN02 (atividade), tela 8 (~4h)
 - [ ] `/organizador/eventos/{id}/atividades`: lista, criar, editar e excluir.
 - [ ] Form: `@NotBlank titulo` e `ministrante`, `tipo` (select do enum), `@Positive vagas` e `cargaHoraria`.
 - [ ] RN02: `fim > inicio` e ambos dentro de `[evento.dataInicio, evento.dataFim]`.
 - [ ] Dono do evento verificado pelo método de J3 (RS05).
+- [ ] Devolver o botão "Atividades" na lista de eventos (`organizador/eventos/lista.html`).
+- [ ] Bloquear criar, editar e excluir atividade de evento ENCERRADO (usar `EventoService.buscarParaEdicao`).
 - [ ] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`).
 
 ### J5. Inscritos e presença — RF08, tela 9 (~2,5h)
@@ -391,6 +396,8 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Publicar evento que não está em RASCUNHO | Julia | `Só é possível publicar um evento em rascunho.` |
 | Encerrar evento que não está PUBLICADO | Julia | `Só é possível encerrar um evento publicado.` |
 | Excluir evento que não está em RASCUNHO | Julia | `Só é possível excluir eventos em rascunho.` |
+| Editar evento ENCERRADO | Julia | `Não é possível editar um evento encerrado.` |
+| Publicar evento sem nenhuma atividade | Julia | `Cadastre pelo menos uma atividade antes de publicar o evento.` |
 | Reduzir `vagas` abaixo do número de inscritos | Julia | `As vagas não podem ser menores que o número de inscritos (N).` |
 | Excluir atividade que tem inscrições | Julia | `Não é possível excluir uma atividade com inscrições.` |
 | Excluir categoria que tem eventos | Nayra | `Não é possível excluir uma categoria que possui eventos.` |

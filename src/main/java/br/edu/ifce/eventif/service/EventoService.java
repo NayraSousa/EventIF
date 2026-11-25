@@ -37,6 +37,8 @@ public class EventoService {
     static final String MSG_ENCERRAR = "Só é possível encerrar um evento publicado.";
     static final String MSG_EXCLUIR = "Só é possível excluir eventos em rascunho.";
     static final String MSG_CATEGORIA = "Categoria não encontrada.";
+    static final String MSG_EDITAR_ENCERRADO = "Não é possível editar um evento encerrado.";
+    static final String MSG_PUBLICAR_SEM_ATIVIDADE = "Cadastre pelo menos uma atividade antes de publicar o evento.";
 
     // "Meus eventos": mais recentes primeiro; o id desempata.
     private static final Sort ORDEM_ORGANIZADOR = Sort.by("dataInicio").descending().and(Sort.by("id"));
@@ -100,6 +102,19 @@ public class EventoService {
         return evento;
     }
 
+    /**
+     * Evento que o organizador pode editar: é dele (RS05) e não está ENCERRADO.
+     * Evento encerrado fica congelado, porque os certificados (RN07) são gerados a partir dele.
+     */
+    @Transactional(readOnly = true)
+    public Evento buscarParaEdicao(Long id, String email) {
+        Evento evento = buscarDoOrganizador(id, email);
+        if (evento.getStatus() == StatusEvento.ENCERRADO) {
+            throw new BusinessException(MSG_EDITAR_ENCERRADO);
+        }
+        return evento;
+    }
+
     /** RF05: o evento nasce em RASCUNHO (padrão da entidade) e o organizador vem da sessão. */
     @Transactional
     public Evento criar(EventoForm form, String email) {
@@ -114,10 +129,10 @@ public class EventoService {
         return eventoRepository.save(evento);
     }
 
-    /** RF05: edita dados e datas. Status e organizador não mudam aqui. */
+    /** RF05: edita dados e datas (RASCUNHO ou PUBLICADO). Status e organizador não mudam aqui. */
     @Transactional
     public Evento atualizar(Long id, EventoForm form, String email) {
-        Evento evento = buscarDoOrganizador(id, email);
+        Evento evento = buscarParaEdicao(id, email);
 
         validarDatas(form.getDataInicio(), form.getDataFim());
         validarAtividadesNoPeriodo(evento, form.getDataInicio(), form.getDataFim());
@@ -144,12 +159,18 @@ public class EventoService {
         eventoRepository.delete(evento);
     }
 
-    /** RF06: RASCUNHO → PUBLICADO. */
+    /**
+     * RF06: RASCUNHO → PUBLICADO. Precisa de pelo menos uma atividade: sem ela, o evento
+     * apareceria na home sem nada em que se inscrever.
+     */
     @Transactional
     public void publicar(Long id, String email) {
         Evento evento = buscarDoOrganizador(id, email);
         if (evento.getStatus() != StatusEvento.RASCUNHO) {
             throw new BusinessException(MSG_PUBLICAR);
+        }
+        if (evento.getAtividades().isEmpty()) {
+            throw new BusinessException(MSG_PUBLICAR_SEM_ATIVIDADE);
         }
         evento.setStatus(StatusEvento.PUBLICADO);
     }

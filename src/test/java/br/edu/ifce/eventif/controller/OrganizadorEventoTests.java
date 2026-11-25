@@ -147,9 +147,8 @@ class OrganizadorEventoTests {
     @Test
     void editarEncolhendoOPeriodoComAtividadeForaERejeitado() throws Exception {
         Evento evento = criarEvento("Congresso", ana, StatusEvento.RASCUNHO);   // 10 a 12/12
-        Atividade palestra = new Atividade("Abertura", "Prof. X", TipoAtividade.PALESTRA,
-                LocalDateTime.of(2026, 12, 12, 9, 0), LocalDateTime.of(2026, 12, 12, 10, 0), 30, 1);
-        evento.adicionarAtividade(palestra);
+        evento.adicionarAtividade(new Atividade("Encerramento", "Prof. X", TipoAtividade.PALESTRA,
+                LocalDateTime.of(2026, 12, 12, 9, 0), LocalDateTime.of(2026, 12, 12, 10, 0), 30, 1));
 
         mockMvc.perform(formularioValido(post("/organizador/eventos/{id}", evento.getId()),
                         "dataInicio", "2026-12-10", "dataFim", "2026-12-11")
@@ -180,6 +179,7 @@ class OrganizadorEventoTests {
     @Test
     void publicarEDepoisEncerrar() throws Exception {
         Evento evento = criarEvento("Evento", ana, StatusEvento.RASCUNHO);
+        adicionarAtividade(evento);
 
         mockMvc.perform(post("/organizador/eventos/{id}/publicar", evento.getId()).with(comoAna()).with(csrf()))
                 .andExpect(redirectedUrl("/organizador/eventos"))
@@ -203,6 +203,49 @@ class OrganizadorEventoTests {
 
         assertThat(rascunho.getStatus()).isEqualTo(StatusEvento.RASCUNHO);
         assertThat(publicado.getStatus()).isEqualTo(StatusEvento.PUBLICADO);
+    }
+
+    @Test
+    void naoPublicaEventoSemAtividade() throws Exception {
+        Evento evento = criarEvento("Sem atividades", ana, StatusEvento.RASCUNHO);
+
+        mockMvc.perform(post("/organizador/eventos/{id}/publicar", evento.getId()).with(comoAna()).with(csrf()))
+                .andExpect(redirectedUrl("/organizador/eventos"))
+                .andExpect(flash().attribute("erro", "Cadastre pelo menos uma atividade antes de publicar o evento."));
+
+        assertThat(evento.getStatus()).isEqualTo(StatusEvento.RASCUNHO);
+    }
+
+    // ---------- Evento encerrado fica congelado ----------
+
+    @Test
+    void eventoEncerradoNaoPodeSerEditado() throws Exception {
+        Evento evento = criarEvento("Encerrado", ana, StatusEvento.ENCERRADO);
+        String mensagem = "Não é possível editar um evento encerrado.";
+
+        mockMvc.perform(get("/organizador/eventos/{id}/editar", evento.getId()).with(comoAna()))
+                .andExpect(redirectedUrl("/organizador/eventos"))
+                .andExpect(flash().attribute("erro", mensagem));
+        mockMvc.perform(formularioValido(post("/organizador/eventos/{id}", evento.getId()), "titulo", "Mudou")
+                        .with(comoAna()).with(csrf()))
+                .andExpect(redirectedUrl("/organizador/eventos"))
+                .andExpect(flash().attribute("erro", mensagem));
+        // Formulário inválido também não abre a edição de um evento encerrado.
+        mockMvc.perform(post("/organizador/eventos/{id}", evento.getId()).param("titulo", "")
+                        .with(comoAna()).with(csrf()))
+                .andExpect(flash().attribute("erro", mensagem));
+
+        assertThat(evento.getTitulo()).isEqualTo("Encerrado");
+    }
+
+    @Test
+    void listaNaoMostraEditarParaEventoEncerrado() throws Exception {
+        Evento encerrado = criarEvento("Encerrado", ana, StatusEvento.ENCERRADO);
+        Evento publicado = criarEvento("Publicado", ana, StatusEvento.PUBLICADO);
+
+        mockMvc.perform(get("/organizador/eventos").with(comoAna()))
+                .andExpect(content().string(not(containsString("/organizador/eventos/" + encerrado.getId() + "/editar"))))
+                .andExpect(content().string(containsString("/organizador/eventos/" + publicado.getId() + "/editar")));
     }
 
     // ---------- Excluir ----------
@@ -283,6 +326,12 @@ class OrganizadorEventoTests {
                 categoria, organizador);
         evento.setStatus(status);
         return eventoRepository.save(evento);
+    }
+
+    // Atividade no primeiro dia do evento (10/12/2026), para ele poder ser publicado.
+    private void adicionarAtividade(Evento evento) {
+        evento.adicionarAtividade(new Atividade("Abertura", "Prof. X", TipoAtividade.PALESTRA,
+                LocalDateTime.of(2026, 12, 10, 9, 0), LocalDateTime.of(2026, 12, 10, 10, 0), 30, 1));
     }
 
     private List<Evento> eventosDe(String email) {

@@ -77,9 +77,15 @@ public class OrganizadorEventoController {
     // ---------- Tela 7: editar ----------
 
     @GetMapping("/{id}/editar")
-    public String editar(@PathVariable Long id, Principal principal, Model model) {
-        EventoForm form = EventoForm.de(eventoService.buscarDoOrganizador(id, principal.getName()));
-        return exibirForm(model, form, id);
+    public String editar(@PathVariable Long id, Principal principal, Model model, RedirectAttributes redirect) {
+        try {
+            EventoForm form = EventoForm.de(eventoService.buscarParaEdicao(id, principal.getName()));
+            return exibirForm(model, form, id);
+        } catch (BusinessException e) {
+            // Evento encerrado: volta para a lista com a mensagem.
+            redirect.addFlashAttribute("erro", e.getMessage());
+            return REDIRECT_LISTA;
+        }
     }
 
     @PostMapping("/{id}")
@@ -89,9 +95,15 @@ public class OrganizadorEventoController {
                             Principal principal,
                             Model model,
                             RedirectAttributes redirect) {
+        // Antes de tudo, inclusive da validação dos campos: quem não é dono recebe 403 e
+        // evento encerrado volta para a lista, nunca para o formulário.
+        try {
+            eventoService.buscarParaEdicao(id, principal.getName());
+        } catch (BusinessException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            return REDIRECT_LISTA;
+        }
         if (erros.hasErrors()) {
-            // Confere o dono antes de devolver a página: quem não é dono recebe 403, não o formulário.
-            eventoService.buscarDoOrganizador(id, principal.getName());
             return exibirForm(model, form, id);
         }
         try {
