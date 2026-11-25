@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * RS02: carrega o usuário do banco pelo email para o Spring Security.
@@ -31,8 +30,8 @@ public class UsuarioDetailsService implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        // Decisão 3 da seção 9: email sem espaços e em minúsculas, igual ao que o cadastro grava.
-        String emailNormalizado = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        // Mesma normalização do cadastro (trim e minúsculas), para "Ana@X.com " achar "ana@x.com".
+        String emailNormalizado = UsuarioService.normalizarEmail(email);
 
         Usuario usuario = usuarioRepository.findByEmail(emailNormalizado)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));

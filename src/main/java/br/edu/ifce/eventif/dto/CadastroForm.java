@@ -1,0 +1,55 @@
+package br.edu.ifce.eventif.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+/**
+ * Dados do formulário de cadastro (RF01), validados com Bean Validation (RT03).
+ *
+ * É um objeto separado da entidade Usuario de propósito: o formulário recebe a senha em texto
+ * e não tem perfis nem "ativo", que são decididos pelo service.
+ *
+ * Os tamanhos máximos batem com as colunas de Usuario. O limite de 72 na senha vem do BCrypt,
+ * que não aceita senhas maiores (sem ele, uma senha enorme viraria erro 500).
+ */
+public class CadastroForm {
+
+    @NotBlank(message = "Campo obrigatório.")
+    @Size(max = 100, message = "O nome deve ter no máximo 100 caracteres.")
+    private String nome;
+
+    @NotBlank(message = "Campo obrigatório.")
+    @Email(message = "E-mail inválido.")
+    @Size(max = 150, message = "O e-mail deve ter no máximo 150 caracteres.")
+    private String email;
+
+    @NotBlank(message = "Campo obrigatório.")
+    @Size(min = 6, message = "A senha deve ter pelo menos 6 caracteres.")
+    @Size(max = 72, message = "A senha deve ter no máximo 72 caracteres.")
+    private String senha;
+
+    public String getNome() {
+        return nome;
+    }
+
+    public void setNome(String nome) {
+        this.nome = nome;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getSenha() {
+        return senha;
+    }
+
+    public void setSenha(String senha) {
+        this.senha = senha;
+    }
+}
