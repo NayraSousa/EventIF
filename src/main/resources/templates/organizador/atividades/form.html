@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- RF07, tela 8: nova atividade e edição. atividadeId nulo = nova. Dados vêm do OrganizadorAtividadeController. -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${atividadeId == null ? 'Nova atividade' : 'Editar atividade'})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container" style="max-width: 720px;">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h3 mb-1" th:text="${atividadeId == null} ? 'Nova atividade' : 'Editar atividade'">Nova atividade</h1>
+    <p class="text-muted mb-4">
+        <span th:text="${evento.titulo}">Evento</span> &middot;
+        <span th:text="${#temporals.format(evento.dataInicio, 'dd/MM/yyyy')}">10/12/2026</span>
+        a <span th:text="${#temporals.format(evento.dataFim, 'dd/MM/yyyy')}">12/12/2026</span>
+    </p>
+
+    <!-- RI02: th:object liga o form ao AtividadeForm; th:errors mostra a mensagem de cada campo.
+         novalidate desliga a validação do navegador, para valer a do servidor (Bean Validation).
+         Não há campo de evento: ele vem da URL e o service confere o dono (RS05). -->
+    <form th:action="${atividadeId == null}
+                     ? @{/organizador/eventos/{id}/atividades(id=${evento.id})}
+                     : @{/organizador/atividades/{id}(id=${atividadeId})}"
+          th:object="${atividadeForm}" method="post" novalidate>
+
+        <!-- Erros de regra de negócio (RN02, vagas x inscritos), que não pertencem a um campo só. -->
+        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+            <p class="mb-0" th:each="erro : ${#fields.globalErrors()}" th:text="${erro}">Erro de regra</p>
+        </div>
+
+        <div class="mb-3">
+            <label for="titulo" class="form-label">Título</label>
+            <input type="text" th:field="*{titulo}" class="form-control" maxlength="150"
+                   th:classappend="${#fields.hasErrors('titulo')} ? 'is-invalid'">
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('titulo')}" th:errors="*{titulo}">Erro</div>
+        </div>
+
+        <div class="mb-3">
+            <label for="descricao" class="form-label">Descrição <span class="text-muted">(opcional)</span></label>
+            <textarea th:field="*{descricao}" class="form-control" rows="3" maxlength="2000"
+                      th:classappend="${#fields.hasErrors('descricao')} ? 'is-invalid'"></textarea>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('descricao')}" th:errors="*{descricao}">Erro</div>
+        </div>
+
+        <div class="row">
+            <div class="col-sm-8 mb-3">
+                <label for="ministrante" class="form-label">Ministrante</label>
+                <input type="text" th:field="*{ministrante}" class="form-control" maxlength="100"
+                       th:classappend="${#fields.hasErrors('ministrante')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('ministrante')}" th:errors="*{ministrante}">Erro</div>
+            </div>
+            <div class="col-sm-4 mb-3">
+                <label for="tipo" class="form-label">Tipo</label>
+                <select th:field="*{tipo}" class="form-select"
+                        th:classappend="${#fields.hasErrors('tipo')} ? 'is-invalid'">
+                    <option value="">Selecione...</option>
+                    <option th:each="t : ${tipos}" th:value="${t}" th:text="${t.descricao}">Palestra</option>
+                </select>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('tipo')}" th:errors="*{tipo}">Erro</div>
+            </div>
+        </div>
+
+        <!-- min e max só ajudam no seletor do navegador; quem garante o período (RN02) é o service. -->
+        <div class="row" th:with="min=${evento.dataInicio} + 'T00:00', max=${evento.dataFim} + 'T23:59'">
+            <div class="col-sm-6 mb-3">
+                <label for="inicio" class="form-label">Início</label>
+                <input type="datetime-local" th:field="*{inicio}" class="form-control" th:min="${min}" th:max="${max}"
+                       th:classappend="${#fields.hasErrors('inicio')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('inicio')}" th:errors="*{inicio}">Erro</div>
+            </div>
+            <div class="col-sm-6 mb-3">
+                <label for="fim" class="form-label">Fim</label>
+                <input type="datetime-local" th:field="*{fim}" class="form-control" th:min="${min}" th:max="${max}"
+                       th:classappend="${#fields.hasErrors('fim')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('fim')}" th:errors="*{fim}">Erro</div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-sm-6 mb-4">
+                <label for="vagas" class="form-label">Vagas</label>
+                <input type="number" th:field="*{vagas}" class="form-control" min="1"
+                       th:classappend="${#fields.hasErrors('vagas')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('vagas')}" th:errors="*{vagas}">Erro</div>
+            </div>
+            <div class="col-sm-6 mb-4">
+                <label for="cargaHoraria" class="form-label">Carga horária (horas)</label>
+                <input type="number" th:field="*{cargaHoraria}" class="form-control" min="1"
+                       th:classappend="${#fields.hasErrors('cargaHoraria')} ? 'is-invalid'">
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('cargaHoraria')}" th:errors="*{cargaHoraria}">Erro</div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Salvar</button>
+            <a class="btn btn-outline-secondary"
+               th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}">Cancelar</a>
+        </div>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>

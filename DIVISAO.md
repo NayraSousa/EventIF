@@ -203,19 +203,21 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] **RF06** publicar (RASCUNHO → PUBLICADO) e encerrar (PUBLICADO → ENCERRADO). Transição inválida lança `BusinessException` com a mensagem da seção 9. A lista só mostra os botões válidos para cada status.
 - [x] Excluir só em RASCUNHO (as atividades saem junto, por cascade).
 - [x] Evento ENCERRADO não pode ser editado (`buscarParaEdicao`), porque os certificados (RN07) saem dele. O botão "Editar" some da lista e a URL direta volta para a lista com mensagem.
-- [x] Publicar exige pelo menos uma atividade, para não aparecer na home um evento sem nada em que se inscrever. **Até a J4 existir, só dá para publicar pelo seed ou pelo banco.**
-- [x] O botão "Atividades" da lista fica de fora até a J4, para não levar a um 404.
+- [x] Publicar exige pelo menos uma atividade, para não aparecer na home um evento sem nada em que se inscrever. Com a J4, as atividades são cadastradas pela tela 8.
+- [x] O botão "Atividades" da lista entrou com a J4.
 - [x] Testes em `OrganizadorEventoTests` (15): lista por dono, criação em RASCUNHO com campos forjados ignorados, validação por campo, RN02 (fim antes do início, evento de um dia, encolher o período com atividade fora), edição, publicar/encerrar, publicar sem atividade, editar encerrado, transições inválidas, excluir, 403 em todas as rotas e 404 para id inexistente.
 - **Pronto quando:** trocar o id na URL por um evento de outro organizador dá 403 em ver, editar, excluir, publicar e encerrar. ✔ Verificado nos testes. (Ver o evento = página de atividades, que vem na J4.)
 
 ### J4. Atividades — RF07, RN02 (atividade), tela 8 (~4h)
-- [ ] `/organizador/eventos/{id}/atividades`: lista, criar, editar e excluir.
-- [ ] Form: `@NotBlank titulo` e `ministrante`, `tipo` (select do enum), `@Positive vagas` e `cargaHoraria`.
-- [ ] RN02: `fim > inicio` e ambos dentro de `[evento.dataInicio, evento.dataFim]`.
-- [ ] Dono do evento verificado pelo método de J3 (RS05).
-- [ ] Devolver o botão "Atividades" na lista de eventos (`organizador/eventos/lista.html`).
-- [ ] Bloquear criar, editar e excluir atividade de evento ENCERRADO (usar `EventoService.buscarParaEdicao`).
-- [ ] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`).
+- [x] `/organizador/eventos/{id}/atividades`: lista, criar, editar e excluir (`OrganizadorAtividadeController` e `AtividadeService`). A lista mostra inscritos / vagas de cada atividade e é também a página "ver o evento". Editar e excluir ficam em `/organizador/atividades/{id}/editar`, `POST /organizador/atividades/{id}` e `/{id}/excluir`.
+- [x] Form (`dto/AtividadeForm`): `@NotBlank titulo` e `ministrante`, `tipo` (select do enum), `@Positive vagas` e `cargaHoraria`, `inicio` e `fim` com `datetime-local`, tamanhos máximos iguais às colunas. O form não tem evento, então um `eventoId` forjado no POST é ignorado.
+- [x] RN02: `fim > inicio` e ambos dentro de `[evento.dataInicio, evento.dataFim]`, com as mensagens da seção 9.
+- [x] Dono do evento verificado pelo método de J3 (RS05). `AtividadeService.buscarDoOrganizador(id, email)` parte do evento da atividade: id inexistente dá 404 e atividade de outro organizador dá 403. **J5 deve usar este método.**
+- [x] Devolver o botão "Atividades" na lista de eventos (`organizador/eventos/lista.html`).
+- [x] Bloquear criar, editar e excluir atividade de evento ENCERRADO (usar `EventoService.buscarParaEdicao`). A lista de um evento encerrado abre só para leitura.
+- [x] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`).
+- [x] Testes em `OrganizadorAtividadeTests` (15): lista com inscritos, botão na lista de eventos, criação com `eventoId` forjado ignorado, validação por campo, RN02 (fim antes ou igual ao início, fora do período, primeiro e último dia), edição, vagas x inscritos, excluir com e sem inscrição, evento encerrado, 403 em todas as rotas, PARTICIPANTE barrado e 404.
+- **Pronto quando:** trocar o id do evento ou da atividade na URL dá 403, e atividade fora do período do evento é recusada com mensagem. ✔ Verificado nos testes.
 
 ### J5. Inscritos e presença — RF08, tela 9 (~2,5h)
 - [ ] `GET /organizador/atividades/{id}/inscritos` com um checkbox `presente` por inscrito.

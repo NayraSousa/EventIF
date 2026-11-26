@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- RF07, tela 8: atividades de um evento do organizador logado. Dados vêm do OrganizadorAtividadeController.
+     É também a página "ver o evento". Evento ENCERRADO aparece só para leitura (sem criar, editar ou excluir). -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Atividades')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container" th:with="encerrado=${evento.status.name() == 'ENCERRADO'}">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <a class="small" th:href="@{/organizador/eventos}">&larr; Meus eventos</a>
+
+    <div class="d-flex justify-content-between align-items-start mt-2 mb-4 gap-3 flex-wrap">
+        <div>
+            <h1 class="h2 mb-1" th:text="${evento.titulo}">Título do evento</h1>
+            <p class="text-muted mb-0">
+                <span th:text="${#temporals.format(evento.dataInicio, 'dd/MM/yyyy')}">10/12/2026</span>
+                <th:block th:if="${evento.dataFim != evento.dataInicio}">
+                    a <span th:text="${#temporals.format(evento.dataFim, 'dd/MM/yyyy')}">12/12/2026</span>
+                </th:block>
+                &middot;
+                <span th:switch="${evento.status.name()}">
+                    <span th:case="'RASCUNHO'" class="badge text-bg-secondary">Rascunho</span>
+                    <span th:case="'PUBLICADO'" class="badge text-bg-success">Publicado</span>
+                    <span th:case="'ENCERRADO'" class="badge text-bg-dark">Encerrado</span>
+                </span>
+            </p>
+        </div>
+        <a class="btn btn-primary" th:unless="${encerrado}"
+           th:href="@{/organizador/eventos/{id}/atividades/nova(id=${evento.id})}">Nova atividade</a>
+    </div>
+
+    <div class="alert alert-secondary" th:if="${encerrado}">
+        Este evento está encerrado. As atividades não podem mais ser alteradas.
+    </div>
+
+    <div class="alert alert-info" th:if="${atividades.empty}">
+        Este evento ainda não tem atividades.
+        <th:block th:unless="${encerrado}">
+            Cadastre pelo menos uma para poder publicá-lo.
+        </th:block>
+    </div>
+
+    <div class="table-responsive" th:unless="${atividades.empty}">
+        <table class="table align-middle">
+            <thead>
+            <tr>
+                <th scope="col">Atividade</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Horário</th>
+                <th scope="col">Inscritos / vagas</th>
+                <th scope="col">Carga horária</th>
+                <th scope="col" class="text-end" th:unless="${encerrado}">Ações</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="atividade : ${atividades}">
+                <td>
+                    <div class="fw-semibold" th:text="${atividade.titulo}">Título</div>
+                    <small class="text-muted" th:text="${atividade.ministrante}">Ministrante</small>
+                </td>
+                <td th:text="${atividade.tipo.descricao}">Palestra</td>
+                <td>
+                    <span th:text="${#temporals.format(atividade.inicio, 'dd/MM/yyyy HH:mm')}">10/12/2026 09:00</span>
+                    &ndash;
+                    <!-- Mesmo dia: mostra só a hora do fim. -->
+                    <span th:text="${atividade.fim.toLocalDate() == atividade.inicio.toLocalDate()}
+                                   ? ${#temporals.format(atividade.fim, 'HH:mm')}
+                                   : ${#temporals.format(atividade.fim, 'dd/MM/yyyy HH:mm')}">10:00</span>
+                </td>
+                <td th:text="${inscritos[atividade.id]} + ' / ' + ${atividade.vagas}">0 / 30</td>
+                <td th:text="${atividade.cargaHoraria} + ' h'">2 h</td>
+                <td class="text-end" th:unless="${encerrado}">
+                    <!-- O service confere de novo dono, status e inscrições, para o caso de POST forjado. -->
+                    <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                        <a class="btn btn-outline-primary btn-sm"
+                           th:href="@{/organizador/atividades/{id}/editar(id=${atividade.id})}">Editar</a>
+                        <form method="post" th:action="@{/organizador/atividades/{id}/excluir(id=${atividade.id})}"
+                              onsubmit="return confirm('Excluir esta atividade?');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Excluir</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>
