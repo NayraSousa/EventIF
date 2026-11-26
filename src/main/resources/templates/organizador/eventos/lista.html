@@ -47,7 +47,9 @@
                     <!-- Cada ação é um POST com th:action (token CSRF). Os botões só aparecem quando a
                          transição é válida; o service confere de novo, para o caso de POST forjado. -->
                     <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
-                        <!-- O botão "Atividades" (/organizador/eventos/{id}/atividades) entra com a J4. -->
+                        <!-- Atividades (tela 8) também é a página "ver o evento": aparece em todo status. -->
+                        <a class="btn btn-outline-secondary btn-sm"
+                           th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}">Atividades</a>
                         <a class="btn btn-outline-primary btn-sm" th:if="${evento.status.name() != 'ENCERRADO'}"
                            th:href="@{/organizador/eventos/{id}/editar(id=${evento.id})}">Editar</a>
 
