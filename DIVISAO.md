@@ -166,15 +166,19 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - **Atenção:** quem vira organizador deixa de acessar `/inscricoes` e `/certificados` (só PARTICIPANTE acessa). As inscrições continuam no banco e voltam a aparecer se o perfil for retirado.
 
 ### N5. Inscrições — RF10, RF11, RF12, RF13, RN03–RN06, RS06 (~8,5h)
-- [ ] **RF10** `GET /eventos/{id}`: só evento PUBLICADO (outro status dá 404). Lista as atividades com vagas restantes (`vagas − countByAtividadeId`). Botão "Inscrever-se" só para PARTICIPANTE.
-- [ ] **RF11** `InscricaoService.inscrever(email, atividadeId)`:
-  - [ ] RN03: evento PUBLICADO.
-  - [ ] RN04: sem inscrição duplicada; tratar também a violação da restrição única.
-  - [ ] RN05: vagas esgotadas. Usar `@Lock(PESSIMISTIC_WRITE)` na busca da atividade para duas inscrições simultâneas não estourarem a vaga.
-  - [ ] Mensagem clara para cada regra.
-- [ ] **RF12** `POST /inscricoes/{id}/cancelar`: busca por `id` **e** usuário da sessão (RS06; inscrição de outro usuário não pode ser cancelada). RN06: só antes do início da atividade.
-- [ ] **RF13** `GET /inscricoes`: lista só as do usuário logado, com presença (Sim, Não, Aguardando). Link para `/certificados/{eventoId}` quando o evento está ENCERRADO e há presença.
-- **Pronto quando:** não existe forma de ver ou cancelar a inscrição de outro usuário, nem de inscrever em RASCUNHO, duplicado ou sem vaga.
+- [x] **RF10** `GET /eventos/{id}` (`EventoPublicoController`, `eventos/detalhe.html`): só evento PUBLICADO (rascunho, encerrado e id inexistente dão 404). Lista as atividades com vagas restantes (`vagas − countByAtividadeId`). Botão "Inscrever-se" só para PARTICIPANTE; some quando a atividade está esgotada, já começou ou a pessoa já está inscrita ("Você está inscrito"). Visitante vê convite para entrar ou criar conta.
+- [x] **RF11** `InscricaoService.inscrever(email, atividadeId)`, nesta ordem:
+  - [x] Atividade inexistente: mensagem e volta para a home.
+  - [x] RN03: evento PUBLICADO (POST forjado em rascunho ou encerrado é recusado).
+  - [x] Regra auxiliar: atividade que já começou não aceita inscrição.
+  - [x] RN04: sem inscrição duplicada; a violação da restrição única (duplo clique) vira a mesma mensagem.
+  - [x] RN05: vagas esgotadas. `AtividadeRepository.buscarComTrava` usa `@Lock(PESSIMISTIC_WRITE)` (`SELECT ... FOR UPDATE`).
+  - [x] Mensagem de cada regra igual à seção 9. Sucesso e erro voltam para a página do evento.
+- [x] **RF12** `POST /inscricoes/{id}/cancelar`: `findByIdAndUsuarioEmail` (RS06). Inscrição de outra pessoa ou inexistente dá 403. RN06: só antes do início. Cancelar apaga o registro (decisão 2).
+- [x] **RF13** `GET /inscricoes` (`inscricoes/lista.html`): só as do usuário logado, em ordem de início, com presença (Sim, Não, Aguardando: "Não" só depois do evento encerrado). Botão Cancelar só antes do início. Link para `/certificados/{eventoId}` quando o evento está ENCERRADO e houve presença.
+- [x] Testes: `InscricaoTests` (19) e `InscricaoConcorrenciaTests` (2: seis pessoas na última vaga e duplo clique, com threads de verdade). Sem a trava, o teste de concorrência falha.
+- [x] Conferido também no PostgreSQL: inscrever, duplicada, minhas inscrições e cancelar.
+- **Pronto quando:** não existe forma de ver ou cancelar a inscrição de outro usuário, nem de inscrever em RASCUNHO, duplicado ou sem vaga. ✔ Verificado nos testes.
 
 ### N6. Docker — critério README e execução (~2h)
 - [ ] `Dockerfile` multi-stage (build com Maven, execução com JRE 21).
@@ -415,6 +419,7 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Conceder ORGANIZADOR a quem já é organizador | Nayra | `Este usuário já é organizador.` |
 | Retirar ORGANIZADOR de quem não é organizador | Nayra | `Este usuário não é organizador.` |
 | Retirar ORGANIZADOR de quem tem eventos | Nayra | `Não é possível retirar o perfil de um organizador que possui eventos.` |
+| Inscrever em atividade que já começou | Nayra | `Esta atividade já começou; as inscrições estão encerradas.` |
 
 ### Validação por campo (RT03) — as duas
 
