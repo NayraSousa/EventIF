@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- RF04, tela 10: usuários e perfis. Dados vêm do AdminUsuarioController. -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Usuários')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h2 mb-2">Usuários</h1>
+    <p class="text-muted mb-4">Cada usuário tem um perfil. Tornar organizador substitui o perfil de participante.</p>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+            <tr>
+                <th scope="col">Nome</th>
+                <th scope="col">E-mail</th>
+                <th scope="col">Perfil</th>
+                <th scope="col">Situação</th>
+                <th scope="col" class="text-end">Ações</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="u : ${usuarios}"
+                th:with="admin=${#lists.contains(u.perfis.![nome], 'ROLE_ADMIN')},
+                         organizador=${#lists.contains(u.perfis.![nome], 'ROLE_ORGANIZADOR')}">
+                <td th:text="${u.nome}">Ana</td>
+                <td th:text="${u.email}">ana@teste.com</td>
+                <td>
+                    <span th:if="${admin}" class="badge text-bg-danger">Administrador</span>
+                    <span th:if="${organizador}" class="badge text-bg-primary">Organizador</span>
+                    <span th:unless="${admin or organizador}" class="badge text-bg-secondary">Participante</span>
+                </td>
+                <td>
+                    <span th:if="${u.ativo}">Ativo</span>
+                    <span th:unless="${u.ativo}" class="text-muted">Inativo</span>
+                </td>
+                <td class="text-end">
+                    <!-- ADMIN não tem botão; o service também recusa, para o caso de POST forjado. -->
+                    <span th:if="${admin}" class="text-muted">—</span>
+                    <form th:if="${organizador}" method="post"
+                          th:action="@{/admin/usuarios/{id}/retirar-organizador(id=${u.id})}">
+                        <button type="submit" class="btn btn-outline-warning btn-sm">Retirar organizador</button>
+                    </form>
+                    <form th:unless="${admin or organizador}" method="post"
+                          th:action="@{/admin/usuarios/{id}/conceder-organizador(id=${u.id})}">
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Tornar organizador</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>
