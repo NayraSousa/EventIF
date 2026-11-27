@@ -17,7 +17,7 @@ import java.util.Locale;
 @Service
 public class UsuarioService {
 
-    static final String MSG_EMAIL_DUPLICADO = "Já existe uma conta com este e-mail.";
+    public static final String MSG_EMAIL_DUPLICADO = "Já existe uma conta com este e-mail.";
     static final String MSG_PERFIL_ADMIN = "O perfil de um administrador não pode ser alterado.";
     static final String MSG_JA_ORGANIZADOR = "Este usuário já é organizador.";
     static final String MSG_NAO_ORGANIZADOR = "Este usuário não é organizador.";
@@ -65,6 +65,15 @@ public class UsuarioService {
             // passaram pelo existsByEmail. O banco barra a segunda, e ela vê a mesma mensagem.
             throw new BusinessException(MSG_EMAIL_DUPLICADO);
         }
+    }
+
+    /**
+     * RN01 na tela de cadastro: o email já pertence a uma conta? O controller usa isto para mostrar
+     * o erro junto com os outros campos. O cadastrar confere de novo, porque é ele que garante a regra.
+     */
+    @Transactional(readOnly = true)
+    public boolean emailEmUso(String email) {
+        return usuarioRepository.existsByEmail(normalizarEmail(email));
     }
 
     // ---------- Administração de usuários (RF04, tela 10) ----------

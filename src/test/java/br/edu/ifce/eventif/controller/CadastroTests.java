@@ -115,6 +115,29 @@ class CadastroTests {
     }
 
     @Test
+    void senhaVaziaMostraSoCampoObrigatorio() throws Exception {
+        mockMvc.perform(post("/cadastro").with(csrf())
+                        .param("nome", "Gil")
+                        .param("email", "gil.cadastro@teste.com")
+                        .param("senha", ""))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Campo obrigatório.")))
+                .andExpect(content().string(not(containsString("A senha deve ter pelo menos 6 caracteres."))));
+    }
+
+    @Test
+    void emailRepetidoApareceJuntoComOsOutrosErros() throws Exception {
+        mockMvc.perform(post("/cadastro").with(csrf())
+                        .param("nome", "Impostor")
+                        .param("email", "ADMIN@eventif.com")
+                        .param("senha", ""))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrors("cadastroForm", "email", "senha"))
+                .andExpect(content().string(containsString("Já existe uma conta com este e-mail.")))
+                .andExpect(content().string(containsString("Campo obrigatório.")));
+    }
+
+    @Test
     void senhaNaoVoltaPreenchidaNaPagina() throws Exception {
         mockMvc.perform(post("/cadastro").with(csrf())
                         .param("nome", "Eva")

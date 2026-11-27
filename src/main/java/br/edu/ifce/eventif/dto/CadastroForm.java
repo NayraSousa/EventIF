@@ -2,6 +2,7 @@ package br.edu.ifce.eventif.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -24,8 +25,12 @@ public class CadastroForm {
     @Size(max = 150, message = "O e-mail deve ter no máximo 150 caracteres.")
     private String email;
 
+    // O mínimo de 6 é um @Pattern, e não @Size(min = 6), porque o @Size também reclamaria da senha
+    // vazia, e o campo mostraria duas mensagens. A regex aceita vazio ou só espaços (o @NotBlank já
+    // cuida desse caso) e exige pelo menos 6 caracteres no resto.
     @NotBlank(message = "Campo obrigatório.")
-    @Size(min = 6, message = "A senha deve ter pelo menos 6 caracteres.")
+    @Pattern(regexp = "\\s*|.{6,}", flags = Pattern.Flag.DOTALL,
+            message = "A senha deve ter pelo menos 6 caracteres.")
     @Size(max = 72, message = "A senha deve ter no máximo 72 caracteres.")
     private String senha;
 

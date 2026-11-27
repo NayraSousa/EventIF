@@ -144,7 +144,8 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - [x] `dto/CadastroForm` com `@NotBlank`, `@Email` e `@Size` (mínimo 6 na senha), mais tamanhos máximos: nome 100, email 150 e senha 72, que é o limite do BCrypt. Sem esses máximos, as entradas longas viravam erro 500.
 - [x] `UsuarioService.cadastrar`: RN01 (email duplicado, inclusive com maiúsculas diferentes, lança `BusinessException`), senha com BCrypt, perfil PARTICIPANTE e `ativo = true`. Cadastros simultâneos com o mesmo email são barrados pela restrição `unique` e mostram a mesma mensagem.
 - [x] `UsuarioService.normalizarEmail`: usado no cadastro e no login, para os dois compararem igual.
-- [x] `CadastroController` e `cadastro.html` com `th:object`/`th:field` e erros por campo (RI02). Email repetido aparece no campo, sem redirect, para não perder o que foi digitado. A senha nunca volta preenchida. Sucesso vai para `/login` com flash (RI03).
+- [x] `CadastroController` e `cadastro.html` com `th:object`/`th:field` e erros por campo (RI02). Email repetido aparece no campo, sem redirect, para não perder o que foi digitado, e junto com os erros dos outros campos (`UsuarioService.emailEmUso`).
+- [x] O mínimo de 6 na senha é um `@Pattern`, não `@Size(min = 6)`, para a senha vazia mostrar só "Campo obrigatório." em vez de duas mensagens. A senha nunca volta preenchida. Sucesso vai para `/login` com flash (RI03).
 - [x] Testes: `UsuarioServiceTests` (4) e `CadastroTests` (10).
 - **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra. ✔ Verificado nos testes.
 
@@ -423,7 +424,7 @@ Estas mensagens aparecem com `th:errors` ao lado do campo. Não chegam ao servic
 |---|---|
 | `@NotBlank` / `@NotNull` | `Campo obrigatório.` |
 | `@Email` | `E-mail inválido.` |
-| `@Size(min = 6)` na senha | `A senha deve ter pelo menos 6 caracteres.` |
+| Mínimo de 6 na senha (`@Pattern`, para não somar com o `@NotBlank` na senha vazia) | `A senha deve ter pelo menos 6 caracteres.` |
 | `@Positive` em `vagas` e `cargaHoraria` | `Deve ser maior que zero.` |
 
 ### Testes JUnit do EX04 (sugestão de Julia, J8)

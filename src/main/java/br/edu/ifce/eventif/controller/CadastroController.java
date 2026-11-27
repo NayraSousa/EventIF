@@ -40,7 +40,13 @@ public class CadastroController {
     public String cadastrar(@Valid @ModelAttribute("cadastroForm") CadastroForm form,
                             BindingResult erros,
                             RedirectAttributes redirect) {
-        // RT03 e RI02: erros de @NotBlank, @Email e @Size voltam para a mesma página, ao lado de cada campo.
+        // RN01 junto com os erros de campo, para a pessoa ver tudo de uma vez. Só confere quando o
+        // email em si é válido (vazio ou mal formado já tem a sua mensagem).
+        if (!erros.hasFieldErrors("email") && usuarioService.emailEmUso(form.getEmail())) {
+            erros.rejectValue("email", "email.duplicado", UsuarioService.MSG_EMAIL_DUPLICADO);
+        }
+
+        // RT03 e RI02: os erros voltam para a mesma página, ao lado de cada campo.
         if (erros.hasErrors()) {
             return "cadastro";
         }
@@ -48,7 +54,8 @@ public class CadastroController {
         try {
             usuarioService.cadastrar(form.getNome(), form.getEmail(), form.getSenha());
         } catch (BusinessException e) {
-            // RN01: mostrado no campo email, sem redirect, para não perder o que a pessoa digitou.
+            // RN01, caso raro: outra pessoa cadastrou o mesmo email entre a checagem acima e o INSERT.
+            // Mostrado no campo email, sem redirect, para não perder o que a pessoa digitou.
             erros.rejectValue("email", "email.duplicado", e.getMessage());
             return "cadastro";
         }
