@@ -84,7 +84,9 @@ class SegurancaTests {
     @WithMockUser(roles = "PARTICIPANTE")
     void participanteSoAcessaInscricoesECertificados() throws Exception {
         mockMvc.perform(get("/inscricoes")).andExpect(permitido());
-        mockMvc.perform(get("/certificados/1")).andExpect(permitido());
+        // Id que não existe (404): o 1 é um evento do SeedEventos, e o certificado dele responderia com o
+        // redirect da RN07, que aqui pareceria bloqueio da segurança.
+        mockMvc.perform(get("/certificados/999999")).andExpect(permitido());
         mockMvc.perform(get("/organizador/eventos")).andExpect(status().isForbidden());
         mockMvc.perform(get("/admin/usuarios")).andExpect(status().isForbidden());
     }

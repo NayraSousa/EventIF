@@ -6,6 +6,7 @@ import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.model.Usuario;
 import br.edu.ifce.eventif.repository.CategoriaRepository;
 import br.edu.ifce.eventif.repository.EventoRepository;
+import br.edu.ifce.eventif.repository.InscricaoRepository;
 import br.edu.ifce.eventif.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,9 @@ class HomeTests {
 
     @Autowired
     private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private InscricaoRepository inscricaoRepository;
 
     private Categoria palestras;
     private Categoria oficinas;
@@ -119,6 +123,11 @@ class HomeTests {
 
     @Test
     void semEventosMostraAviso() throws Exception {
+        // O SeedEventos (J7) também roda nos testes e publica um evento: apaga tudo antes
+        // (o @Transactional desfaz no fim). Inscrições primeiro, por causa da chave estrangeira.
+        inscricaoRepository.deleteAll();
+        eventoRepository.deleteAll();
+
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Nenhum evento publicado")));
