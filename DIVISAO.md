@@ -256,9 +256,13 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] Testes em `CertificadoTests` (8): só atividades com presença e total de horas, impressão, inscrito sem presença, quem nem se inscreveu, evento publicado ou em rascunho, 404, só PARTICIPANTE e link em "Minhas inscrições".
 
 ### J7. Seed de eventos e atividades — RT04 (parte) (~1h)
-- [ ] `SeedEventos` com `@Order(2)`: 2 eventos do `organizador@eventif.com`, cada um com 2 ou 3 atividades.
-- [ ] Sugestão: um evento PUBLICADO com atividades futuras e outro ENCERRADO, com inscrição e presença do `participante@eventif.com`. Assim o certificado já pode ser demonstrado.
-- [ ] Usar datas relativas a `LocalDate.now()` (ex.: `now().plusDays(7)`), não datas fixas: com data fixa, o evento PUBLICADO do seed fecha as inscrições quando a data passar (achado da revisão de 28/11).
+- [x] `SeedEventos` (`config/`, `CommandLineRunner` com `@Order(2)`): 2 eventos do `organizador@eventif.com`, cada um com 3 atividades. Usa as constantes do `SeedUsuarios` (emails e categorias).
+- [x] "Semana de Computação" (Semana de Curso): PUBLICADO, de hoje + 7 a hoje + 9 dias, sem inscrições. A oficina "Git e GitHub na prática" tem só 2 vagas, para demonstrar "Vagas esgotadas" (RN05).
+- [x] "Congresso de Tecnologia" (Congresso): ENCERRADO, há 20 e 19 dias. O `participante@eventif.com` está inscrito nas três atividades, com presença em duas: o certificado mostra 5 horas, e "Minhas inscrições" mostra Sim, Sim e Não.
+- [x] Datas relativas a `LocalDate.now()`, nunca fixas.
+- [x] Idempotente: cada evento só é criado se o organizador ainda não tem um com o mesmo título. Se a categoria do seed foi renomeada ou apagada, usa a primeira que existir.
+- [x] O seed também roda nos testes. `HomeTests.semEventosMostraAviso` apaga os eventos antes, e `SegurancaTests` passou a usar `/certificados/999999` (o id 1 agora é um evento do seed).
+- [x] Testes em `SeedEventosTests` (5): datas relativas e atividades dentro do período, presença do participante, home e inscrição, certificado e idempotência.
 
 ### J8. Extra EX04 — testes JUnit (~2,5h)
 - [ ] Testes de service com JUnit e Mockito (sem banco). Cobrir pelo menos 3 regras: RN02 (datas do evento), RN07 (certificado sem presença) e RN05 (vaga esgotada, no service de Nayra). Os casos e as mensagens esperadas estão na seção 9.
