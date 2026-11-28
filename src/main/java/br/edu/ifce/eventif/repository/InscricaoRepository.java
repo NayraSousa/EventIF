@@ -20,7 +20,13 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, Long> {
 
     List<Inscricao> findByAtividadeId(Long atividadeId);
 
-    List<Inscricao> findByAtividadeEventoIdAndUsuarioEmailAndPresenteTrue(Long eventoId, String email);
+    // RF14 (certificado): as atividades vêm na mesma consulta, em ordem de início.
+    @EntityGraph(attributePaths = {"atividade", "usuario"})
+    List<Inscricao> findByAtividadeEventoIdAndUsuarioEmailAndPresenteTrueOrderByAtividadeInicioAsc(Long eventoId, String email);
+
+    // RF08 (tela 9): inscritos da atividade em ordem alfabética, com o usuário na mesma consulta (sem N+1).
+    @EntityGraph(attributePaths = "usuario")
+    List<Inscricao> findByAtividadeIdOrderByUsuarioNomeAscIdAsc(Long atividadeId);
 
     // RF13 (Minhas inscrições): atividade e evento vêm na mesma consulta, para a tabela não fazer
     // uma consulta extra por linha (N+1).

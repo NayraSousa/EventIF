@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- RF08, tela 9: inscritos de uma atividade e registro de presença.
+     Dados vêm do OrganizadorPresencaController (dados = PresencaService.InscritosDaAtividade). -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Inscritos')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container" style="max-width: 860px;"
+      th:with="atividade=${dados.atividade}, evento=${dados.atividade.evento}, editavel=${dados.editavel}">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <a class="small" th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}">&larr; Atividades do evento</a>
+
+    <h1 class="h3 mt-2 mb-1" th:text="${atividade.titulo}">Título da atividade</h1>
+    <p class="text-muted mb-4">
+        <span th:text="${evento.titulo}">Evento</span> &middot;
+        <span th:text="${#temporals.format(atividade.inicio, 'dd/MM/yyyy HH:mm')}">10/12/2026 09:00</span>
+        &middot; <span th:text="${dados.inscricoes.size()} + ' / ' + ${atividade.vagas}">0 / 30</span> inscritos
+    </p>
+
+    <div class="alert alert-secondary" th:unless="${editavel}">
+        Este evento está encerrado. A presença não pode mais ser alterada.
+    </div>
+
+    <div class="alert alert-info" th:if="${dados.inscricoes.empty}">
+        Ninguém se inscreveu nesta atividade ainda.
+    </div>
+
+    <!-- RF08: um checkbox por inscrito. Os marcados ficam presentes e os desmarcados, ausentes.
+         th:action põe o token CSRF. O service confere dono e status de novo no POST. -->
+    <form th:unless="${dados.inscricoes.empty}" method="post"
+          th:action="@{/organizador/atividades/{id}/inscritos(id=${atividade.id})}">
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                <tr>
+                    <th scope="col" class="text-center" style="width: 6rem;">Presente</th>
+                    <th scope="col">Nome</th>
+                    <th scope="col">E-mail</th>
+                    <th scope="col">Inscrito em</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="inscricao : ${dados.inscricoes}">
+                    <td class="text-center">
+                        <input class="form-check-input" type="checkbox" name="presentes"
+                               th:id="'presente-' + ${inscricao.id}" th:value="${inscricao.id}"
+                               th:checked="${inscricao.presente}" th:disabled="${!editavel}">
+                    </td>
+                    <td><label th:for="'presente-' + ${inscricao.id}" th:text="${inscricao.usuario.nome}">Nome</label></td>
+                    <td th:text="${inscricao.usuario.email}">email@teste.com</td>
+                    <td th:text="${#temporals.format(inscricao.dataHora, 'dd/MM/yyyy HH:mm')}">01/12/2026 10:00</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <button type="submit" class="btn btn-primary" th:if="${editavel}">Salvar presença</button>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>
