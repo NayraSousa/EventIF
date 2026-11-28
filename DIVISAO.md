@@ -75,7 +75,7 @@ Endpoints combinados:
 | `PerfilRepository` | `findByNome` |
 | `EventoRepository` | `Page<Evento> findByStatus(StatusEvento, Pageable)`, `Page<Evento> findByStatusAndCategoriaId(StatusEvento, Long, Pageable)`, `List<Evento> findByOrganizadorEmail(String, Sort)` |
 | `AtividadeRepository` | `findByEventoIdOrderByInicioAsc(Long)` |
-| `InscricaoRepository` | `countByAtividadeId`, `existsByUsuarioIdAndAtividadeId`, `findByUsuarioEmail`, `findByIdAndUsuarioEmail`, `findByAtividadeId`, `findByAtividadeEventoIdAndUsuarioEmailAndPresenteTrue` |
+| `InscricaoRepository` | `countByAtividadeId`, `existsByUsuarioIdAndAtividadeId`, `findByUsuarioEmail`, `findByIdAndUsuarioEmail`, `findByAtividadeId`, `findByAtividadeEventoIdAndUsuarioEmailAndPresenteTrueOrderByAtividadeInicioAsc` (J6, com as atividades em ordem) |
 
 ### 2.5 Git
 
@@ -224,19 +224,22 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] Dono do evento verificado pelo método de J3 (RS05). `AtividadeService.buscarDoOrganizador(id, email)` parte do evento da atividade: id inexistente dá 404 e atividade de outro organizador dá 403. **J5 deve usar este método.**
 - [x] Devolver o botão "Atividades" na lista de eventos (`organizador/eventos/lista.html`).
 - [x] Bloquear criar, editar e excluir atividade de evento ENCERRADO (usar `EventoService.buscarParaEdicao`). A lista de um evento encerrado abre só para leitura.
-- [x] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`).
+- [x] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`). A atividade é travada com `AtividadeRepository.buscarComTrava` (a mesma trava da inscrição, N5) antes de contar os inscritos, para uma inscrição simultânea não causar erro 500 nem deixar mais inscritos que vagas. Testado em `AtividadeConcorrenciaTests` (2).
 - [x] Testes em `OrganizadorAtividadeTests` (15): lista com inscritos, botão na lista de eventos, criação com `eventoId` forjado ignorado, validação por campo, RN02 (fim antes ou igual ao início, fora do período, primeiro e último dia), edição, vagas x inscritos, excluir com e sem inscrição, evento encerrado, 403 em todas as rotas, PARTICIPANTE barrado e 404.
 - **Pronto quando:** trocar o id do evento ou da atividade na URL dá 403, e atividade fora do período do evento é recusada com mensagem. ✔ Verificado nos testes.
 
 ### J5. Inscritos e presença — RF08, tela 9 (~2,5h)
-- [ ] `GET /organizador/atividades/{id}/inscritos` com um checkbox `presente` por inscrito.
-- [ ] `POST` que salva a presença em lote: os marcados ficam `true`, os desmarcados `false`.
-- [ ] Verificar o dono do evento da atividade (RS05).
+- [x] `GET /organizador/atividades/{id}/inscritos` (`OrganizadorPresencaController`, `organizador/atividades/inscritos.html`) com um checkbox `presente` por inscrito, em ordem alfabética. Botão "Inscritos" em cada atividade da tela 8.
+- [x] `POST` na mesma URL que salva a presença em lote (`PresencaService.registrar`): os marcados ficam `true`, os desmarcados `false`. Só as inscrições da própria atividade mudam: um id de outra atividade forjado no POST é ignorado.
+- [x] Verificar o dono do evento da atividade (RS05), por `AtividadeService.buscarDoOrganizador`: outro organizador dá 403 e id inexistente dá 404.
+- [x] Evento ENCERRADO fica congelado: a lista abre só para leitura (checkboxes desabilitados, sem "Salvar") e o POST é recusado com `Não é possível editar um evento encerrado.`. Por isso a presença deve ser marcada antes de encerrar; a confirmação do botão "Encerrar" avisa isso. Combina com a N5, em que "Não" só aparece depois do encerramento.
+- [x] Testes em `PresencaTests` (10).
 
 ### J6. Certificado — RF14, RN07, tela 5 (~3h)
-- [ ] `CertificadoService.gerar(email, eventoId)`: RN07 (evento ENCERRADO e pelo menos uma presença, senão `BusinessException`).
-- [ ] `GET /certificados/{eventoId}` com nome do participante (da sessão), evento, atividades com presença, carga horária de cada uma e total de horas.
-- [ ] Template imprimível com `@media print`, que esconde menu e botões e tem um botão "Imprimir".
+- [x] `CertificadoService.gerar(email, eventoId)`: RN07 (evento ENCERRADO e pelo menos uma presença, senão `BusinessException` com as mensagens da seção 9). `eventoId` inexistente dá 404.
+- [x] `GET /certificados/{eventoId}` (`CertificadoController`, `certificados/certificado.html`) com nome do participante (da sessão), evento, local, período, atividades com presença, carga horária de cada uma, total de horas, organizador e data de emissão. Erro de regra volta para "Minhas inscrições" com a mensagem.
+- [x] Template imprimível com `@media print` (A4 paisagem), que esconde menu, rodapé, mensagens e botões e tem um botão "Imprimir".
+- [x] Testes em `CertificadoTests` (8): só atividades com presença e total de horas, impressão, inscrito sem presença, quem nem se inscreveu, evento publicado ou em rascunho, 404, só PARTICIPANTE e link em "Minhas inscrições".
 
 ### J7. Seed de eventos e atividades — RT04 (parte) (~1h)
 - [ ] `SeedEventos` com `@Order(2)`: 2 eventos do `organizador@eventif.com`, cada um com 2 ou 3 atividades.
