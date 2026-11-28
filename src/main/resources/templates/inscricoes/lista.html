@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- RF13, tela 4: inscrições do usuário logado. Dados vêm do InscricaoController (lista de MinhaInscricao). -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Minhas inscrições')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h2 mb-4">Minhas inscrições</h1>
+
+    <div class="alert alert-info" th:if="${inscricoes.empty}">
+        Você ainda não se inscreveu em nenhuma atividade. Veja os <a th:href="@{/}">eventos abertos</a>.
+    </div>
+
+    <div class="table-responsive" th:unless="${inscricoes.empty}">
+        <table class="table align-middle">
+            <thead>
+            <tr>
+                <th scope="col">Evento</th>
+                <th scope="col">Atividade</th>
+                <th scope="col">Quando</th>
+                <th scope="col">Presença</th>
+                <th scope="col" class="text-end">Ações</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="i : ${inscricoes}">
+                <td>
+                    <!-- Só evento publicado tem página pública (RF10). -->
+                    <a th:if="${i.eventoPublicado}" th:href="@{/eventos/{id}(id=${i.eventoId})}" th:text="${i.evento}">Evento</a>
+                    <span th:unless="${i.eventoPublicado}" th:text="${i.evento}">Evento</span>
+                </td>
+                <td th:text="${i.atividade}">Atividade</td>
+                <td>
+                    <span th:text="${#temporals.format(i.inicio, 'dd/MM/yyyy HH:mm')}">10/12/2026 14:00</span>
+                    às <span th:text="${#temporals.format(i.fim, 'HH:mm')}">16:00</span>
+                </td>
+                <td th:switch="${i.presenca.name()}">
+                    <span th:case="'SIM'" class="badge text-bg-success" th:text="${i.presenca.descricao}">Sim</span>
+                    <span th:case="'NAO'" class="badge text-bg-danger" th:text="${i.presenca.descricao}">Não</span>
+                    <span th:case="*" class="badge text-bg-secondary" th:text="${i.presenca.descricao}">Aguardando</span>
+                </td>
+                <td class="text-end">
+                    <div class="d-inline-flex gap-1">
+                        <a th:if="${i.temCertificado}" class="btn btn-outline-success btn-sm"
+                           th:href="@{/certificados/{id}(id=${i.eventoId})}">Certificado</a>
+                        <!-- RN06: só antes do início. O service confere de novo no POST. -->
+                        <form th:if="${i.podeCancelar}" method="post"
+                              th:action="@{/inscricoes/{id}/cancelar(id=${i.id})}"
+                              onsubmit="return confirm('Cancelar esta inscrição?');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancelar</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>
