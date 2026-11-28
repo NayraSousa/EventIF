@@ -186,10 +186,13 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - [ ] Testar `docker compose up` em um clone limpo e passar a Julia as variáveis de ambiente.
 
 ### N7. Extra EX02 — sem horários sobrepostos (~1,5h)
-- [ ] Query de sobreposição: atividades do usuário com `inicio < novoFim AND fim > novoInicio`.
-- [ ] Chamar a query no `InscricaoService.inscrever` e lançar `BusinessException` com a atividade conflitante na mensagem.
-- Só vale se o obrigatório já estiver funcionando.
-
+- [x] Query de sobreposição (`InscricaoRepository.findAtividadesEmConflito`): atividades do usuário com `inicio < novoFim AND fim > novoInicio`. Vale entre eventos diferentes. Horários que só encostam (uma termina 10:00, outra começa 10:00) não conflitam.
+- [x] Chamada no `InscricaoService.inscrever`, depois do RN05, com `BusinessException` que cita a atividade conflitante e o horário dela.
+- [x] Trava na linha do usuário (`UsuarioRepository.buscarComTrava`, `PESSIMISTIC_WRITE`): sem ela, duas abas inscrevendo a mesma pessoa em duas atividades conflitantes passariam as duas, porque a trava da N5 é por atividade. Ordem das travas: usuário e depois atividade (sem deadlock).
+- [x] Página do evento avisa "Horário em conflito com ..." e esconde o botão "Inscrever-se" dessa atividade.
+- [x] Testes: `ConflitoHorarioTests` (9) e um teste novo em `InscricaoConcorrenciaTests` (duas abas, 5 rodadas). Sem a trava do usuário, ele falha.
+- [x] Conferido no PostgreSQL: aviso na página, POST forjado recusado com a mensagem, `for no key update` na linha do usuário.
+- **Limite conhecido:** se o organizador mudar o horário de uma atividade depois das inscrições (J4), pode surgir conflito entre inscrições que já existem. A regra vale no momento da inscrição.
 ---
 
 ## 5. Tarefas de Julia
@@ -423,6 +426,7 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Retirar ORGANIZADOR de quem não é organizador | Nayra | `Este usuário não é organizador.` |
 | Retirar ORGANIZADOR de quem tem eventos | Nayra | `Não é possível retirar o perfil de um organizador que possui eventos.` |
 | Inscrever em atividade que já começou | Nayra | `Esta atividade já começou; as inscrições estão encerradas.` |
+| EX02: inscrever em atividade com horário que cruza com outra inscrição da pessoa | Nayra | `Você já está inscrito em "<atividade>" (<data e horário>), que tem horário em conflito com esta atividade.` |
 
 ### Validação por campo (RT03) — as duas
 
