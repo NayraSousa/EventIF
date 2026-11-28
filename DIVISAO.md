@@ -122,7 +122,9 @@ docker compose up -d db     # PostgreSQL em localhost:5432 (banco, usuário e se
 ./mvnw test                 # testes com H2, não precisam do PostgreSQL
 ```
 
-Para usar outro banco, defina `DB_URL`, `DB_USER` e `DB_PASSWORD`. Enquanto N1 não estiver pronta, todas as rotas estão liberadas.
+Para usar outro banco, defina `DB_URL`, `DB_USER` e `DB_PASSWORD`.
+
+Tudo no Docker (como o professor vai rodar): `docker compose up --build` e abrir `http://localhost:8080`. Não rode junto com o `./mvnw spring-boot:run`, porque os dois usam a porta 8080 (ou suba com `APP_PORT=8081`).
 
 ---
 
@@ -181,9 +183,12 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - **Pronto quando:** não existe forma de ver ou cancelar a inscrição de outro usuário, nem de inscrever em RASCUNHO, duplicado ou sem vaga. ✔ Verificado nos testes.
 
 ### N6. Docker — critério README e execução (~2h)
-- [ ] `Dockerfile` multi-stage (build com Maven, execução com JRE 21).
-- [ ] `docker-compose.yml` com a aplicação e o Postgres: volume, `healthcheck` e `depends_on`. Já existe um compose só com o banco (Fase 0); acrescentar o serviço da aplicação.
-- [ ] Testar `docker compose up` em um clone limpo e passar a Julia as variáveis de ambiente.
+- [x] `Dockerfile` multi-stage: build com `eclipse-temurin:21-jdk` e o Maven Wrapper (mesma versão do Maven do desenvolvimento), execução com `eclipse-temurin:21-jre`, sem root. As dependências ficam numa camada própria, então mudar só o código não baixa tudo de novo. Os testes não rodam no build da imagem.
+- [x] `.dockerignore`: `target/`, `.git/`, IDE, logs e `.env` ficam fora da imagem.
+- [x] `docker-compose.yml` com `db` e `app`: volume do banco, `healthcheck` com `pg_isready`, `depends_on` com `condition: service_healthy`, variáveis `DB_URL`/`DB_USER`/`DB_PASSWORD` apontando para `db:5432`. Portas do host trocáveis por `APP_PORT` e `DB_PORT`, sem editar o arquivo.
+- [x] Fuso `America/Sao_Paulo` nos dois containers. O container vem em UTC, e sem isso o "agora" das regras RN06 e "atividade já começou" ficaria 3 horas adiantado.
+- [x] Testado em um clone limpo: build (~45s na primeira vez), subida com o banco esperando o healthcheck, seed, login como admin, processo rodando como usuário `eventif`, horário em -03:00, e dados mantidos depois de `down` e `up`.
+- [ ] Passar a Julia as instruções para o README (J9): seção "Como executar (com Docker)" e "Variáveis de ambiente".
 
 ### N7. Extra EX02 — sem horários sobrepostos (~1,5h)
 - [ ] Query de sobreposição: atividades do usuário com `inicio < novoFim AND fim > novoInicio`.
