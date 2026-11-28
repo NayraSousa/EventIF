@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -42,6 +43,11 @@ public class InscricaoService {
     static final String MSG_ESGOTADA = "Vagas esgotadas para esta atividade.";
     static final String MSG_JA_COMECOU_INSCREVER = "Esta atividade já começou; as inscrições estão encerradas.";
     static final String MSG_JA_COMECOU_CANCELAR = "Não é possível cancelar: a atividade já começou.";
+    static final String MSG_CONFLITO =
+            "Você já está inscrito em \"%s\" (%s), que tem horário em conflito com esta atividade.";
+
+    private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     private final InscricaoRepository inscricaoRepository;
     private final AtividadeRepository atividadeRepository;
@@ -72,10 +78,13 @@ public class InscricaoService {
                 .filter(e -> e.getStatus() == StatusEvento.PUBLICADO)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
 
-        Set<Long> inscritoEm = email == null ? Set.of()
-                : inscricaoRepository.findByUsuarioEmailAndAtividadeEventoId(email, eventoId).stream()
-                        .map(i -> i.getAtividade().getId())
-                        .collect(Collectors.toSet());
+        // Todas as atividades em que o usuário está inscrito, de qualquer evento: servem para marcar
+        // "Você está inscrito" e para o aviso de conflito de horário (EX02).
+        List<Atividade> minhas = email == null ? List.of()
+                : inscricaoRepository.findByUsuarioEmailOrderByAtividadeInicioAscIdAsc(email).stream()
+                        .map(Inscricao::getAtividade)
+                        .toList();
+        Set<Long> inscritoEm = minhas.stream().map(Atividade::getId).collect(Collectors.toSet());
 
         LocalDateTime agora = LocalDateTime.now();
         List<AtividadeDetalhe> atividades = evento.getAtividades().stream()   // já em ordem de início
@@ -83,7 +92,11 @@ public class InscricaoService {
                         a,
                         vagasRestantes(a),
                         inscritoEm.contains(a.getId()),
-                        !agora.isBefore(a.getInicio())))
+                        !agora.isBefore(a.getInicio()),
+                        minhas.stream()
+                                .filter(m -> !m.getId().equals(a.getId()) && horariosCruzam(m, a))
+                                .map(Atividade::getTitulo)
+                                .findFirst().orElse(null)))
                 .toList();
 
         // Categoria é LAZY: inicializa aqui, dentro da transação, para o template mostrar o nome.
@@ -95,12 +108,16 @@ public class InscricaoService {
 
     /**
      * RF11. As regras são conferidas nesta ordem, e a primeira que falhar define a mensagem:
-     * atividade existe, RN03 (evento publicado), atividade ainda não começou, RN04 (duplicada)
-     * e RN05 (vagas).
+     * atividade existe, RN03 (evento publicado), atividade ainda não começou, RN04 (duplicada),
+     * RN05 (vagas) e EX02 (conflito de horário com outra inscrição da pessoa).
+     *
+     * Ordem das travas: primeiro o usuário, depois a atividade. Toda inscrição segue esta ordem,
+     * então duas transações nunca ficam esperando uma pela outra em círculo (deadlock).
      */
     @Transactional
     public Inscricao inscrever(String email, Long atividadeId) {
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        // EX02: trava a linha do usuário (ver UsuarioRepository.buscarComTrava).
+        Usuario usuario = usuarioRepository.buscarComTrava(email)
                 .orElseThrow(() -> new IllegalStateException("Usuário logado não existe: " + email));
 
         // RN05: a trava vale até o fim desta transação (ver AtividadeRepository.buscarComTrava).
@@ -127,6 +144,13 @@ public class InscricaoService {
         if (vagasRestantes(atividade) <= 0) {
             throw new BusinessException(MSG_ESGOTADA);
         }
+
+        // EX02: a pessoa não pode estar em dois lugares ao mesmo tempo, nem em eventos diferentes.
+        inscricaoRepository.findAtividadesEmConflito(usuario.getId(), atividade.getInicio(), atividade.getFim())
+                .stream().findFirst()
+                .ifPresent(conflito -> {
+                    throw new BusinessException(MSG_CONFLITO.formatted(conflito.getTitulo(), horario(conflito)));
+                });
 
         try {
             // saveAndFlush manda o INSERT agora, para a restrição única do banco falhar aqui dentro.
@@ -196,6 +220,18 @@ public class InscricaoService {
                 presenca,
                 agora.isBefore(atividade.getInicio()),   // RN06: o botão só aparece quando pode
                 encerrado && inscricao.isPresente());    // RN07 é conferida de novo pela Julia (J6)
+    }
+
+    // EX02: mesma regra da consulta InscricaoRepository.findAtividadesEmConflito, usada na tela de detalhes.
+    private static boolean horariosCruzam(Atividade a, Atividade b) {
+        return a.getInicio().isBefore(b.getFim()) && a.getFim().isAfter(b.getInicio());
+    }
+
+    // "10/12/2026 14:00 às 16:00"; se terminar em outro dia, "10/12/2026 14:00 às 11/12/2026 16:00".
+    private static String horario(Atividade atividade) {
+        boolean mesmoDia = atividade.getInicio().toLocalDate().equals(atividade.getFim().toLocalDate());
+        return DATA_HORA.format(atividade.getInicio()) + " às "
+                + (mesmoDia ? HORA : DATA_HORA).format(atividade.getFim());
     }
 
     // Decisão 5 da seção 9: vagas restantes = vagas − inscrições. Sem lista de espera.

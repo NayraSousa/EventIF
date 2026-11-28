@@ -62,7 +62,13 @@
                         </th:block>
                         <th:block th:unless="${item.inscrito}">
                             <span th:if="${item.jaComecou}" class="text-muted small">Inscrições encerradas</span>
-                            <form th:unless="${item.jaComecou or item.esgotada()}" th:action="@{/inscricoes}" method="post">
+                            <!-- EX02: mesmo horário de outra atividade em que a pessoa já está inscrita. -->
+                            <span th:if="${!item.jaComecou and !item.esgotada() and item.conflitoCom != null}"
+                                  class="text-warning-emphasis small">
+                                Horário em conflito com<br>"<span th:text="${item.conflitoCom}">Outra atividade</span>"
+                            </span>
+                            <form th:unless="${item.jaComecou or item.esgotada() or item.conflitoCom != null}"
+                                  th:action="@{/inscricoes}" method="post">
                                 <input type="hidden" name="atividadeId" th:value="${a.id}">
                                 <button type="submit" class="btn btn-primary btn-sm">Inscrever-se</button>
                             </form>
