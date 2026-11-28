@@ -51,7 +51,7 @@
                 <th scope="col">Horário</th>
                 <th scope="col">Inscritos / vagas</th>
                 <th scope="col">Carga horária</th>
-                <th scope="col" class="text-end" th:unless="${encerrado}">Ações</th>
+                <th scope="col" class="text-end">Ações</th>
             </tr>
             </thead>
             <tbody>
@@ -71,12 +71,15 @@
                 </td>
                 <td th:text="${inscritos[atividade.id]} + ' / ' + ${atividade.vagas}">0 / 30</td>
                 <td th:text="${atividade.cargaHoraria} + ' h'">2 h</td>
-                <td class="text-end" th:unless="${encerrado}">
-                    <!-- O service confere de novo dono, status e inscrições, para o caso de POST forjado. -->
+                <td class="text-end">
+                    <!-- O service confere de novo dono, status e inscrições, para o caso de POST forjado.
+                         "Inscritos" (tela 9) aparece em todo status; em evento encerrado, só para leitura. -->
                     <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
-                        <a class="btn btn-outline-primary btn-sm"
+                        <a class="btn btn-outline-secondary btn-sm"
+                           th:href="@{/organizador/atividades/{id}/inscritos(id=${atividade.id})}">Inscritos</a>
+                        <a class="btn btn-outline-primary btn-sm" th:unless="${encerrado}"
                            th:href="@{/organizador/atividades/{id}/editar(id=${atividade.id})}">Editar</a>
-                        <form method="post" th:action="@{/organizador/atividades/{id}/excluir(id=${atividade.id})}"
+                        <form method="post" th:unless="${encerrado}" th:action="@{/organizador/atividades/{id}/excluir(id=${atividade.id})}"
                               onsubmit="return confirm('Excluir esta atividade?');">
                             <button type="submit" class="btn btn-outline-danger btn-sm">Excluir</button>
                         </form>

@@ -61,7 +61,7 @@
                         </form>
                         <form th:if="${evento.status.name() == 'PUBLICADO'}" method="post"
                               th:action="@{/organizador/eventos/{id}/encerrar(id=${evento.id})}"
-                              onsubmit="return confirm('Encerrar o evento? As inscrições serão fechadas.');">
+                              onsubmit="return confirm('Encerrar o evento? As inscrições serão fechadas e a presença não poderá mais ser alterada. Marque as presenças antes.');">
                             <button type="submit" class="btn btn-warning btn-sm">Encerrar</button>
                         </form>
                         <form th:if="${evento.status.name() == 'RASCUNHO'}" method="post"
