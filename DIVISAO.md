@@ -117,7 +117,7 @@ Os dois blocos abaixo são feitos em paralelo e revisados uma pela outra. Ningu�
 Pré-requisitos: Java 21 e Docker (o seu usuário precisa ter permissão no Docker).
 
 ```bash
-docker compose up -d db     # PostgreSQL em localhost:5432 (banco, usuário e senha: eventif)
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db   # PostgreSQL em localhost:5432 (banco, usuário e senha: eventif)
 ./mvnw spring-boot:run      # aplicação em http://localhost:8080  (no Windows: mvnw.cmd)
 ./mvnw test                 # testes com H2, não precisam do PostgreSQL
 ```
@@ -125,6 +125,8 @@ docker compose up -d db     # PostgreSQL em localhost:5432 (banco, usuário e se
 Para usar outro banco, defina `DB_URL`, `DB_USER` e `DB_PASSWORD`.
 
 Tudo no Docker (como o professor vai rodar): `docker compose up --build` e abrir `http://localhost:8080`. Não rode junto com o `./mvnw spring-boot:run`, porque os dois usam a porta 8080 (ou suba com `APP_PORT=8081`).
+
+O `docker-compose.yml` sozinho **não publica a porta do banco** no computador (a aplicação usa `db:5432` na rede interna), para não brigar com um PostgreSQL instalado na máquina do professor. Por isso, no desenvolvimento, o banco sobe com o `docker-compose.dev.yml` junto, como no comando acima.
 
 ---
 
@@ -185,7 +187,8 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 ### N6. Docker — critério README e execução (~2h)
 - [x] `Dockerfile` multi-stage: build com `eclipse-temurin:21-jdk` e o Maven Wrapper (mesma versão do Maven do desenvolvimento), execução com `eclipse-temurin:21-jre`, sem root. As dependências ficam numa camada própria, então mudar só o código não baixa tudo de novo. Os testes não rodam no build da imagem.
 - [x] `.dockerignore`: `target/`, `.git/`, IDE, logs e `.env` ficam fora da imagem.
-- [x] `docker-compose.yml` com `db` e `app`: volume do banco, `healthcheck` com `pg_isready`, `depends_on` com `condition: service_healthy`, variáveis `DB_URL`/`DB_USER`/`DB_PASSWORD` apontando para `db:5432`. Portas do host trocáveis por `APP_PORT` e `DB_PORT`, sem editar o arquivo.
+- [x] `docker-compose.yml` com `db` e `app`: volume do banco, `healthcheck` com `pg_isready`, `depends_on` com `condition: service_healthy`, variáveis `DB_URL`/`DB_USER`/`DB_PASSWORD` apontando para `db:5432`. Porta da aplicação trocável por `APP_PORT`, sem editar o arquivo.
+- [x] A porta do banco não é publicada no `docker-compose.yml`, só no `docker-compose.dev.yml` (desenvolvimento). Testado subindo a pilha com a 5432 do host ocupada (achado da revisão de 28/11: com PostgreSQL instalado na máquina, o `docker compose up` falhava com "port is already allocated").
 - [x] Fuso `America/Sao_Paulo` nos dois containers. O container vem em UTC, e sem isso o "agora" das regras RN06 e "atividade já começou" ficaria 3 horas adiantado.
 - [x] Testado em um clone limpo: build (~45s na primeira vez), subida com o banco esperando o healthcheck, seed, login como admin, processo rodando como usuário `eventif`, horário em -03:00, e dados mantidos depois de `down` e `up`.
 - [ ] Passar a Julia as instruções para o README (J9): seção "Como executar (com Docker)" e "Variáveis de ambiente".

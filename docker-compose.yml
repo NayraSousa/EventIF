@@ -1,11 +1,13 @@
 # EventIF com Docker (tarefa N6).
 #
 #   Tudo (aplicação + banco):   docker compose up --build      → http://localhost:8080
-#   Só o banco, para rodar a aplicação pelo ./mvnw no desenvolvimento:   docker compose up -d db
 #   Parar:   docker compose down        Apagar também os dados do banco:   docker compose down -v
+#   Porta 8080 ocupada no seu computador?   APP_PORT=8081 docker compose up --build
 #
-# Portas ocupadas no seu computador? Troque só o lado do host, sem editar este arquivo:
-#   APP_PORT=8081 DB_PORT=5433 docker compose up --build
+# O banco NÃO é publicado no computador: a aplicação fala com ele pela rede interna do compose
+# (db:5432). Assim, um PostgreSQL já instalado na máquina, que costuma ocupar a 5432, não atrapalha.
+#
+# Desenvolvimento (aplicação pelo ./mvnw, banco no Docker em localhost:5432): ver docker-compose.dev.yml.
 services:
   db:
     image: postgres:16-alpine
@@ -15,10 +17,6 @@ services:
       POSTGRES_USER: eventif
       POSTGRES_PASSWORD: eventif   # senha de desenvolvimento, não é segredo real
       TZ: America/Sao_Paulo
-    ports:
-      # A aplicação no Docker fala com o banco pela rede interna (db:5432) e não precisa desta porta.
-      # Ela existe para o desenvolvimento pelo ./mvnw e para abrir o banco num cliente SQL.
-      - "${DB_PORT:-5432}:5432"
     volumes:
       - eventif-db-data:/var/lib/postgresql/data
     healthcheck:
