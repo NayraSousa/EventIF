@@ -1,0 +1,11 @@
+# Só para desenvolvimento: publica a porta do banco no computador, para a aplicação rodar pelo
+# ./mvnw spring-boot:run (o application.yml aponta para localhost:5432) e para abrir o banco num
+# cliente SQL. O docker-compose.yml sozinho, que é o que o README manda rodar, não publica essa porta.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
+#
+# Porta 5432 ocupada? DB_PORT=5433 no comando acima e DB_URL=jdbc:postgresql://localhost:5433/eventif no ./mvnw.
+services:
+  db:
+    ports:
+      - "${DB_PORT:-5432}:5432"

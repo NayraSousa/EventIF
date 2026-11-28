@@ -1,0 +1,14 @@
+# O que não entra no contexto do "docker build": deixa o build mais rápido e evita levar
+# arquivos locais (e segredos) para dentro da imagem.
+target/
+.git/
+.idea/
+.vscode/
+*.iml
+*.log
+.env
+.claude/
+Dockerfile
+docker-compose.yml
+README.md
+DIVISAO.md
