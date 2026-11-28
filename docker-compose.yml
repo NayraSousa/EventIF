@@ -1,5 +1,11 @@
-# Banco de desenvolvimento: `docker compose up -d db`.
-# A tarefa N6 (Nayra) acrescenta aqui o serviço da aplicação.
+# EventIF com Docker (tarefa N6).
+#
+#   Tudo (aplicação + banco):   docker compose up --build      → http://localhost:8080
+#   Só o banco, para rodar a aplicação pelo ./mvnw no desenvolvimento:   docker compose up -d db
+#   Parar:   docker compose down        Apagar também os dados do banco:   docker compose down -v
+#
+# Portas ocupadas no seu computador? Troque só o lado do host, sem editar este arquivo:
+#   APP_PORT=8081 DB_PORT=5433 docker compose up --build
 services:
   db:
     image: postgres:16-alpine
@@ -8,8 +14,11 @@ services:
       POSTGRES_DB: eventif
       POSTGRES_USER: eventif
       POSTGRES_PASSWORD: eventif   # senha de desenvolvimento, não é segredo real
+      TZ: America/Sao_Paulo
     ports:
-      - "5432:5432"                # se a 5432 do host estiver ocupada, use "5433:5432" e ajuste o DB_URL
+      # A aplicação no Docker fala com o banco pela rede interna (db:5432) e não precisa desta porta.
+      # Ela existe para o desenvolvimento pelo ./mvnw e para abrir o banco num cliente SQL.
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - eventif-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -17,6 +26,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  app:
+    build: .
+    image: eventif-app
+    container_name: eventif-app
+    depends_on:
+      db:
+        # Espera o healthcheck do banco passar. Sem isso, a aplicação subiria antes do PostgreSQL
+        # aceitar conexões e cairia na primeira tentativa.
+        condition: service_healthy
+    environment:
+      # Mesmas variáveis do application.yml. "db" é o nome do serviço acima na rede do compose.
+      DB_URL: jdbc:postgresql://db:5432/eventif
+      DB_USER: eventif
+      DB_PASSWORD: eventif
+      # O container vem em UTC. Sem isto, "agora" ficaria 3 horas adiantado em relação aos
+      # horários digitados nas atividades, e as regras de "já começou" (RN06) errariam.
+      TZ: America/Sao_Paulo
+    ports:
+      - "${APP_PORT:-8080}:8080"
 
 volumes:
   eventif-db-data:
