@@ -99,7 +99,28 @@ class CadastroTests {
                         .param("email", "davi.cadastro@teste.com")
                         .param("senha", "x".repeat(73)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("A senha deve ter no máximo 72 caracteres.")));
+                .andExpect(content().string(containsString("A senha deve ter no máximo 72 caracteres")));
+    }
+
+    @Test
+    void senhaComAcentosAcimaDe72BytesViraMensagemENaoErro500() throws Exception {
+        // 40 caracteres, mas 80 bytes: passaria por um @Size(max = 72) e o BCrypt lançaria exceção.
+        mockMvc.perform(post("/cadastro").with(csrf())
+                        .param("nome", "Çá")
+                        .param("email", "acentos.cadastro@teste.com")
+                        .param("senha", "ç".repeat(40)))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrors("cadastroForm", "senha"))
+                .andExpect(content().string(containsString("letras com acento contam como 2")));
+    }
+
+    @Test
+    void senhaComAcentosDentroDos72BytesEAceita() throws Exception {
+        mockMvc.perform(post("/cadastro").with(csrf())
+                        .param("nome", "Çá")
+                        .param("email", "acentos.ok.cadastro@teste.com")
+                        .param("senha", "ç".repeat(36)))   // 72 bytes: exatamente o limite
+                .andExpect(redirectedUrl("/login"));
     }
 
     @Test

@@ -35,7 +35,10 @@
                 <td th:text="${i.atividade}">Atividade</td>
                 <td>
                     <span th:text="${#temporals.format(i.inicio, 'dd/MM/yyyy HH:mm')}">10/12/2026 14:00</span>
-                    às <span th:text="${#temporals.format(i.fim, 'HH:mm')}">16:00</span>
+                    <!-- Mesmo dia: só a hora do fim (como na tela 8 da Julia). -->
+                    às <span th:text="${i.fim.toLocalDate() == i.inicio.toLocalDate()}
+                                      ? ${#temporals.format(i.fim, 'HH:mm')}
+                                      : ${#temporals.format(i.fim, 'dd/MM/yyyy HH:mm')}">16:00</span>
                 </td>
                 <td th:switch="${i.presenca.name()}">
                     <span th:case="'SIM'" class="badge text-bg-success" th:text="${i.presenca.descricao}">Sim</span>

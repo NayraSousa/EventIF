@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * RN05 e RN04 com requisições simultâneas (seção 9: "duas pessoas disputam a última vaga").
+ * RN05, RN04 e EX02 com requisições simultâneas (seção 9: "duas pessoas disputam a última vaga").
  *
  * Sem @Transactional de propósito: cada thread precisa da sua própria transação, como duas
  * requisições de verdade. Por isso os dados são apagados no @AfterEach.
@@ -50,6 +50,7 @@ class InscricaoConcorrenciaTests {
 
     private Long eventoId;
     private Long atividadeId;
+    private Long atividadeNoMesmoHorarioId;
     private final List<String> emails = new ArrayList<>();
 
     @BeforeEach
@@ -67,10 +68,14 @@ class InscricaoConcorrenciaTests {
             evento.setStatus(StatusEvento.PUBLICADO);
             Atividade atividade = new Atividade("Última vaga", "Prof. N5", TipoAtividade.PALESTRA,
                     amanha, amanha.plusHours(1), 1, 1);
+            Atividade mesmoHorario = new Atividade("Mesmo horário", "Prof. N7", TipoAtividade.OFICINA,
+                    amanha.plusMinutes(30), amanha.plusMinutes(90), 50, 1);
             evento.adicionarAtividade(atividade);
-            eventoRepository.save(evento);   // cascade salva a atividade
+            evento.adicionarAtividade(mesmoHorario);
+            eventoRepository.save(evento);   // cascade salva as atividades
             eventoId = evento.getId();
             atividadeId = atividade.getId();
+            atividadeNoMesmoHorarioId = mesmoHorario.getId();
         });
     }
 
@@ -78,6 +83,7 @@ class InscricaoConcorrenciaTests {
     void limpar() {
         transacao.executeWithoutResult(status -> {
             inscricaoRepository.deleteAll(inscricaoRepository.findByAtividadeId(atividadeId));
+            inscricaoRepository.deleteAll(inscricaoRepository.findByAtividadeId(atividadeNoMesmoHorarioId));
             eventoRepository.deleteById(eventoId);
             emails.forEach(e -> usuarioRepository.findByEmail(e).ifPresent(usuarioRepository::delete));
         });
@@ -85,7 +91,7 @@ class InscricaoConcorrenciaTests {
 
     @Test
     void rn05SeisPessoasNaUltimaVagaSoUmaEntra() throws Exception {
-        List<String> resultados = disputar(emails);
+        List<String> resultados = disputar(emails.stream().map(e -> new Tentativa(e, atividadeId)).toList());
 
         assertThat(inscricaoRepository.countByAtividadeId(atividadeId)).isEqualTo(1);
         assertThat(resultados).filteredOn("ok"::equals).hasSize(1);
@@ -95,24 +101,47 @@ class InscricaoConcorrenciaTests {
     @Test
     void rn04DuploCliqueCriaUmaInscricaoSo() throws Exception {
         String mesmaPessoa = emails.getFirst();
-        List<String> resultados = disputar(List.of(mesmaPessoa, mesmaPessoa, mesmaPessoa));
+        List<String> resultados = disputar(List.of(
+                new Tentativa(mesmaPessoa, atividadeId),
+                new Tentativa(mesmaPessoa, atividadeId),
+                new Tentativa(mesmaPessoa, atividadeId)));
 
         assertThat(inscricaoRepository.countByAtividadeId(atividadeId)).isEqualTo(1);
         assertThat(resultados).filteredOn("ok"::equals).hasSize(1);
         assertThat(resultados).filteredOn(InscricaoService.MSG_JA_INSCRITO::equals).hasSize(2);
     }
 
+    @Test
+    void ex02DuasAbasEmAtividadesNoMesmoHorarioSoUmaInscricaoEntra() throws Exception {
+        String mesmaPessoa = emails.getFirst();
+        // Repete algumas vezes: numa corrida, uma rodada só poderia passar por sorte.
+        for (int rodada = 0; rodada < 5; rodada++) {
+            List<String> resultados = disputar(List.of(
+                    new Tentativa(mesmaPessoa, atividadeId),
+                    new Tentativa(mesmaPessoa, atividadeNoMesmoHorarioId)));
+
+            assertThat(resultados).filteredOn("ok"::equals).hasSize(1);
+            assertThat(resultados).filteredOn(r -> r.contains("conflito")).hasSize(1);
+            assertThat(inscricaoRepository.findByUsuarioEmail(mesmaPessoa)).hasSize(1);
+
+            transacao.executeWithoutResult(s -> inscricaoRepository.deleteAll(inscricaoRepository.findByUsuarioEmail(mesmaPessoa)));
+        }
+    }
+
+    private record Tentativa(String email, Long atividadeId) {
+    }
+
     // Solta todas as threads no mesmo instante (o latch) e devolve "ok" ou a mensagem de cada uma.
-    private List<String> disputar(List<String> participantes) throws Exception {
-        ExecutorService threads = Executors.newFixedThreadPool(participantes.size());
+    private List<String> disputar(List<Tentativa> tentativas) throws Exception {
+        ExecutorService threads = Executors.newFixedThreadPool(tentativas.size());
         CountDownLatch largada = new CountDownLatch(1);
         try {
             List<Future<String>> futuros = new ArrayList<>();
-            for (String email : participantes) {
+            for (Tentativa t : tentativas) {
                 Callable<String> tentativa = () -> {
                     largada.await();
                     try {
-                        inscricaoService.inscrever(email, atividadeId);
+                        inscricaoService.inscrever(t.email(), t.atividadeId());
                         return "ok";
                     } catch (BusinessException e) {
                         return e.getMessage();

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -42,6 +43,12 @@ public class InscricaoService {
     static final String MSG_ESGOTADA = "Vagas esgotadas para esta atividade.";
     static final String MSG_JA_COMECOU_INSCREVER = "Esta atividade já começou; as inscrições estão encerradas.";
     static final String MSG_JA_COMECOU_CANCELAR = "Não é possível cancelar: a atividade já começou.";
+    static final String MSG_EVENTO_ENCERRADO_CANCELAR = "Não é possível cancelar: o evento já foi encerrado.";
+    static final String MSG_CONFLITO =
+            "Você já está inscrito em \"%s\" (%s), que tem horário em conflito com esta atividade.";
+
+    private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     private final InscricaoRepository inscricaoRepository;
     private final AtividadeRepository atividadeRepository;
@@ -72,18 +79,28 @@ public class InscricaoService {
                 .filter(e -> e.getStatus() == StatusEvento.PUBLICADO)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
 
+        LocalDateTime agora = LocalDateTime.now();
+
+        // Em quais atividades deste evento a pessoa já está inscrita ("Você está inscrito").
         Set<Long> inscritoEm = email == null ? Set.of()
                 : inscricaoRepository.findByUsuarioEmailAndAtividadeEventoId(email, eventoId).stream()
                         .map(i -> i.getAtividade().getId())
                         .collect(Collectors.toSet());
 
-        LocalDateTime agora = LocalDateTime.now();
+        // EX02: inscrições da pessoa que ainda podem conflitar (evento publicado, atividade não terminada).
+        List<Atividade> minhas = email == null ? List.of()
+                : inscricaoRepository.findAtividadesQuePodemConflitar(email, agora);
+
         List<AtividadeDetalhe> atividades = evento.getAtividades().stream()   // já em ordem de início
                 .map(a -> new AtividadeDetalhe(
                         a,
                         vagasRestantes(a),
                         inscritoEm.contains(a.getId()),
-                        !agora.isBefore(a.getInicio())))
+                        !agora.isBefore(a.getInicio()),
+                        minhas.stream()
+                                .filter(m -> !m.getId().equals(a.getId()) && horariosCruzam(m, a))
+                                .map(Atividade::getTitulo)
+                                .findFirst().orElse(null)))
                 .toList();
 
         // Categoria é LAZY: inicializa aqui, dentro da transação, para o template mostrar o nome.
@@ -95,12 +112,16 @@ public class InscricaoService {
 
     /**
      * RF11. As regras são conferidas nesta ordem, e a primeira que falhar define a mensagem:
-     * atividade existe, RN03 (evento publicado), atividade ainda não começou, RN04 (duplicada)
-     * e RN05 (vagas).
+     * atividade existe, RN03 (evento publicado), atividade ainda não começou, RN04 (duplicada),
+     * RN05 (vagas) e EX02 (conflito de horário com outra inscrição da pessoa).
+     *
+     * Ordem das travas: primeiro o usuário, depois a atividade. Toda inscrição segue esta ordem,
+     * então duas transações nunca ficam esperando uma pela outra em círculo (deadlock).
      */
     @Transactional
     public Inscricao inscrever(String email, Long atividadeId) {
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        // EX02: trava a linha do usuário (ver UsuarioRepository.buscarComTrava).
+        Usuario usuario = usuarioRepository.buscarComTrava(email)
                 .orElseThrow(() -> new IllegalStateException("Usuário logado não existe: " + email));
 
         // RN05: a trava vale até o fim desta transação (ver AtividadeRepository.buscarComTrava).
@@ -128,6 +149,13 @@ public class InscricaoService {
             throw new BusinessException(MSG_ESGOTADA);
         }
 
+        // EX02: a pessoa não pode estar em dois lugares ao mesmo tempo, nem em eventos diferentes.
+        inscricaoRepository.findAtividadesEmConflito(usuario.getId(), atividade.getInicio(), atividade.getFim())
+                .stream().findFirst()
+                .ifPresent(conflito -> {
+                    throw new BusinessException(MSG_CONFLITO.formatted(conflito.getTitulo(), horario(conflito)));
+                });
+
         try {
             // saveAndFlush manda o INSERT agora, para a restrição única do banco falhar aqui dentro.
             return inscricaoRepository.saveAndFlush(new Inscricao(usuario, atividade));
@@ -138,12 +166,16 @@ public class InscricaoService {
     }
 
     /**
-     * Para onde voltar depois de uma tentativa de inscrição: o evento da atividade.
-     * Vazio se a atividade não existe (aí o controller volta para a home).
+     * Para onde voltar depois de uma tentativa de inscrição: a página do evento da atividade.
+     * Vazio se a atividade não existe ou se o evento não está PUBLICADO, porque aí a página do
+     * evento dá 404 e a mensagem se perderia (o controller volta para a home, onde ela aparece).
      */
     @Transactional(readOnly = true)
     public Optional<Long> buscarEventoDaAtividade(Long atividadeId) {
-        return atividadeRepository.findById(atividadeId).map(a -> a.getEvento().getId());
+        return atividadeRepository.findById(atividadeId)
+                .map(Atividade::getEvento)
+                .filter(e -> e.getStatus() == StatusEvento.PUBLICADO)
+                .map(Evento::getId);
     }
 
     // ---------- RF12: cancelar ----------
@@ -157,6 +189,12 @@ public class InscricaoService {
     public void cancelar(String email, Long inscricaoId) {
         Inscricao inscricao = inscricaoRepository.findByIdAndUsuarioEmail(inscricaoId, email)
                 .orElseThrow(() -> new AccessDeniedException("Esta inscrição não é sua."));
+
+        // Evento encerrado fica congelado: a inscrição guarda a presença, e o certificado (RN07) sai dela.
+        // O organizador pode encerrar antes das datas, então a regra de horário abaixo não basta.
+        if (inscricao.getAtividade().getEvento().getStatus() != StatusEvento.PUBLICADO) {
+            throw new BusinessException(MSG_EVENTO_ENCERRADO_CANCELAR);
+        }
 
         // RN06: só antes do início. No horário exato do início já não pode.
         if (!LocalDateTime.now().isBefore(inscricao.getAtividade().getInicio())) {
@@ -179,6 +217,7 @@ public class InscricaoService {
     private MinhaInscricao paraLinha(Inscricao inscricao, LocalDateTime agora) {
         Atividade atividade = inscricao.getAtividade();
         Evento evento = atividade.getEvento();
+        boolean publicado = evento.getStatus() == StatusEvento.PUBLICADO;
         boolean encerrado = evento.getStatus() == StatusEvento.ENCERRADO;
 
         Presenca presenca = inscricao.isPresente() ? Presenca.SIM
@@ -189,13 +228,25 @@ public class InscricaoService {
                 inscricao.getId(),
                 evento.getId(),
                 evento.getTitulo(),
-                evento.getStatus() == StatusEvento.PUBLICADO,
+                publicado,
                 atividade.getTitulo(),
                 atividade.getInicio(),
                 atividade.getFim(),
                 presenca,
-                agora.isBefore(atividade.getInicio()),   // RN06: o botão só aparece quando pode
+                publicado && agora.isBefore(atividade.getInicio()),   // mesmas regras do cancelar()
                 encerrado && inscricao.isPresente());    // RN07 é conferida de novo pela Julia (J6)
+    }
+
+    // EX02: mesma regra da consulta InscricaoRepository.findAtividadesEmConflito, usada na tela de detalhes.
+    private static boolean horariosCruzam(Atividade a, Atividade b) {
+        return a.getInicio().isBefore(b.getFim()) && a.getFim().isAfter(b.getInicio());
+    }
+
+    // "10/12/2026 14:00 às 16:00"; se terminar em outro dia, "10/12/2026 14:00 às 11/12/2026 16:00".
+    private static String horario(Atividade atividade) {
+        boolean mesmoDia = atividade.getInicio().toLocalDate().equals(atividade.getFim().toLocalDate());
+        return DATA_HORA.format(atividade.getInicio()) + " às "
+                + (mesmoDia ? HORA : DATA_HORA).format(atividade.getFim());
     }
 
     // Decisão 5 da seção 9: vagas restantes = vagas − inscrições. Sem lista de espera.

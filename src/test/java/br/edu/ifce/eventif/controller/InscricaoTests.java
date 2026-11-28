@@ -143,7 +143,9 @@ class InscricaoTests {
         Evento rascunho = criarEvento("Rascunho N5", StatusEvento.RASCUNHO);
         Atividade atividade = criarAtividade(rascunho, "Atividade do rascunho", AMANHA, 10);
 
+        // Volta para a home: a página de um evento em rascunho dá 404, e a mensagem se perderia.
         mockMvc.perform(post("/inscricoes").param("atividadeId", atividade.getId().toString()).with(comoLia()).with(csrf()))
+                .andExpect(redirectedUrl("/"))
                 .andExpect(flash().attribute("erro", "Este evento não está aberto para inscrições."));
 
         assertThat(inscricaoRepository.countByAtividadeId(atividade.getId())).isZero();
@@ -154,6 +156,7 @@ class InscricaoTests {
         evento.setStatus(StatusEvento.ENCERRADO);
 
         mockMvc.perform(post("/inscricoes").param("atividadeId", palestra.getId().toString()).with(comoLia()).with(csrf()))
+                .andExpect(redirectedUrl("/"))
                 .andExpect(flash().attribute("erro", "Este evento não está aberto para inscrições."));
     }
 
@@ -234,6 +237,23 @@ class InscricaoTests {
     }
 
     @Test
+    void eventoEncerradoNaoDeixaCancelarMesmoAntesDoInicio() throws Exception {
+        // Cenário da demonstração: evento futuro, presença marcada e evento encerrado antes das datas.
+        Inscricao inscricao = inscrever(lia, palestra);
+        inscricao.setPresente(true);
+        evento.setStatus(StatusEvento.ENCERRADO);
+
+        mockMvc.perform(get("/inscricoes").with(comoLia()))
+                .andExpect(content().string(not(containsString("/cancelar"))));
+
+        mockMvc.perform(post("/inscricoes/{id}/cancelar", inscricao.getId()).with(comoLia()).with(csrf()))
+                .andExpect(redirectedUrl("/inscricoes"))
+                .andExpect(flash().attribute("erro", "Não é possível cancelar: o evento já foi encerrado."));
+
+        assertThat(inscricaoRepository.findById(inscricao.getId())).isPresent();
+    }
+
+    @Test
     void rs06InscricaoDeOutraPessoaDa403() throws Exception {
         Inscricao doRui = inscrever(rui, palestra);
 
@@ -272,10 +292,25 @@ class InscricaoTests {
         inscrever(lia, oficina);
         evento.setStatus(StatusEvento.ENCERRADO);
 
-        mockMvc.perform(get("/inscricoes").with(comoLia()))
+        String pagina = mockMvc.perform(get("/inscricoes").with(comoLia()))
                 .andExpect(content().string(containsString(">Sim<")))
                 .andExpect(content().string(containsString(">Não<")))
-                .andExpect(content().string(containsString("/certificados/" + evento.getId())));
+                .andReturn().getResponse().getContentAsString();
+
+        // Um link só: na linha da palestra (presente), não na da oficina (ausente).
+        assertThat(pagina.split("/certificados/" + evento.getId(), -1)).hasSize(2);
+    }
+
+    @Test
+    void atividadeQueTerminaEmOutroDiaMostraADataDoFim() throws Exception {
+        Atividade imersao = criarAtividade(evento, "Imersão N5", AMANHA, AMANHA.plusDays(1));
+        String fim = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").format(AMANHA.plusDays(1));
+        inscrever(lia, imersao);
+
+        mockMvc.perform(get("/eventos/{id}", evento.getId()).with(comoLia()))
+                .andExpect(content().string(containsString(fim)));
+        mockMvc.perform(get("/inscricoes").with(comoLia()))
+                .andExpect(content().string(containsString(fim)));
     }
 
     @Test
@@ -300,8 +335,16 @@ class InscricaoTests {
     }
 
     private Atividade criarAtividade(Evento dono, String titulo, LocalDateTime inicio, int vagas) {
+        return criarAtividade(dono, titulo, inicio, inicio.plusHours(2), vagas);
+    }
+
+    private Atividade criarAtividade(Evento dono, String titulo, LocalDateTime inicio, LocalDateTime fim) {
+        return criarAtividade(dono, titulo, inicio, fim, 10);
+    }
+
+    private Atividade criarAtividade(Evento dono, String titulo, LocalDateTime inicio, LocalDateTime fim, int vagas) {
         Atividade atividade = new Atividade(titulo, "Prof. N5", TipoAtividade.PALESTRA,
-                inicio, inicio.plusHours(2), vagas, 2);
+                inicio, fim, vagas, 2);
         dono.adicionarAtividade(atividade);
         return atividadeRepository.save(atividade);
     }
