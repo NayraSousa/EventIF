@@ -77,6 +77,7 @@ public class AtividadeService {
     @Transactional
     public Atividade atualizar(Long atividadeId, AtividadeForm form, String email) {
         Atividade atividade = buscarParaEdicao(atividadeId, email);
+        travar(atividadeId);
         validarDatas(form, atividade.getEvento());
 
         long inscritos = inscricaoRepository.countByAtividadeId(atividadeId);
@@ -98,10 +99,23 @@ public class AtividadeService {
     @Transactional
     public void excluir(Long atividadeId, String email) {
         Atividade atividade = buscarParaEdicao(atividadeId, email);
+        travar(atividadeId);
         if (inscricaoRepository.countByAtividadeId(atividadeId) > 0) {
             throw new BusinessException(MSG_EXCLUIR_COM_INSCRICOES);
         }
         atividade.getEvento().removerAtividade(atividade);
+    }
+
+    /**
+     * Trava a linha da atividade (SELECT ... FOR UPDATE) até o fim da transação, com a mesma trava
+     * que o InscricaoService.inscrever usa. Assim a contagem de inscritos que vem logo depois não
+     * fica velha: uma inscrição em andamento termina antes, ou espera esta transação acabar.
+     * Sem isso, excluir enquanto alguém se inscreve dava erro 500 (chave estrangeira) e reduzir
+     * as vagas podia deixar mais inscritos que vagas.
+     */
+    private void travar(Long atividadeId) {
+        atividadeRepository.buscarComTrava(atividadeId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
     }
 
     private void validarDatas(AtividadeForm form, Evento evento) {
