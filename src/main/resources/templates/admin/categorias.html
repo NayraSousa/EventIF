@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- RF03, tela 10: categorias. Tabela e formulário na mesma página; categoriaId nulo = nova categoria.
+     Dados vêm do AdminCategoriaController. -->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Categorias')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: menu}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: mensagens}"></div>
+
+    <h1 class="h2 mb-4">Categorias</h1>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5 card-title" th:text="${categoriaId == null} ? 'Nova categoria' : 'Editar categoria'">Nova categoria</h2>
+
+                    <!-- RI02: th:object liga o form ao CategoriaForm; th:errors mostra a mensagem do campo.
+                         novalidate desliga a validação do navegador, para valer a do servidor. -->
+                    <form th:action="${categoriaId == null} ? @{/admin/categorias} : @{/admin/categorias/{id}(id=${categoriaId})}"
+                          th:object="${categoriaForm}" method="post" novalidate>
+                        <div class="mb-3">
+                            <label for="nome" class="form-label">Nome</label>
+                            <input type="text" th:field="*{nome}" class="form-control" maxlength="100"
+                                   th:classappend="${#fields.hasErrors('nome')} ? 'is-invalid'">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('nome')}" th:errors="*{nome}">Erro</div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Salvar</button>
+                            <a class="btn btn-outline-secondary" th:if="${categoriaId != null}"
+                               th:href="@{/admin/categorias}">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="alert alert-info" th:if="${categorias.empty}">Nenhuma categoria cadastrada.</div>
+
+            <div class="table-responsive" th:unless="${categorias.empty}">
+                <table class="table align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">Nome</th>
+                        <th scope="col" class="text-center">Eventos</th>
+                        <th scope="col" class="text-end">Ações</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="c : ${categorias}" th:classappend="${c.id == categoriaId} ? 'table-active'">
+                        <td th:text="${c.nome}">Congresso</td>
+                        <td class="text-center" th:text="${c.totalEventos}">0</td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                <a class="btn btn-outline-primary btn-sm"
+                                   th:href="@{/admin/categorias/{id}/editar(id=${c.id})}">Editar</a>
+                                <!-- O botão aparece mesmo com eventos: o service recusa com mensagem,
+                                     e o administrador entende por quê. -->
+                                <form method="post" th:action="@{/admin/categorias/{id}/excluir(id=${c.id})}"
+                                      onsubmit="return confirm('Excluir esta categoria?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Excluir</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: rodape}"></footer>
+</body>
+</html>

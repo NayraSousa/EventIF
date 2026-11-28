@@ -144,7 +144,8 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - [x] `dto/CadastroForm` com `@NotBlank`, `@Email` e `@Size` (mínimo 6 na senha), mais tamanhos máximos: nome 100, email 150 e senha 72, que é o limite do BCrypt. Sem esses máximos, as entradas longas viravam erro 500.
 - [x] `UsuarioService.cadastrar`: RN01 (email duplicado, inclusive com maiúsculas diferentes, lança `BusinessException`), senha com BCrypt, perfil PARTICIPANTE e `ativo = true`. Cadastros simultâneos com o mesmo email são barrados pela restrição `unique` e mostram a mesma mensagem.
 - [x] `UsuarioService.normalizarEmail`: usado no cadastro e no login, para os dois compararem igual.
-- [x] `CadastroController` e `cadastro.html` com `th:object`/`th:field` e erros por campo (RI02). Email repetido aparece no campo, sem redirect, para não perder o que foi digitado. A senha nunca volta preenchida. Sucesso vai para `/login` com flash (RI03).
+- [x] `CadastroController` e `cadastro.html` com `th:object`/`th:field` e erros por campo (RI02). Email repetido aparece no campo, sem redirect, para não perder o que foi digitado, e junto com os erros dos outros campos (`UsuarioService.emailEmUso`).
+- [x] O mínimo de 6 na senha é um `@Pattern`, não `@Size(min = 6)`, para a senha vazia mostrar só "Campo obrigatório." em vez de duas mensagens. A senha nunca volta preenchida. Sucesso vai para `/login` com flash (RI03).
 - [x] Testes: `UsuarioServiceTests` (4) e `CadastroTests` (10).
 - **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra. ✔ Verificado nos testes.
 
@@ -155,10 +156,14 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - [ ] Passar a Julia as credenciais finais para o README. São as da tabela 2.3, sem mudança.
 
 ### N4. Administração — RF03, RF04, tela 10 (~5h)
-- [ ] `CategoriaService` com CRUD completo. Template `admin/categorias` com lista e formulário, `@NotBlank nome`.
-- [ ] Bloquear a exclusão de categoria que tem eventos (`BusinessException` em vez de erro 500).
-- [ ] `admin/usuarios`: listar usuários e botão conceder ou retirar ORGANIZADOR.
-- [ ] Regras do service: conceder troca PARTICIPANTE por ORGANIZADOR, retirar volta a PARTICIPANTE e o perfil ADMIN não pode ser alterado.
+- [x] `CategoriaService` com CRUD completo e `dto/CategoriaForm` (`@NotBlank` e `@Size(max = 100)` no nome). Tela `admin/categorias` com a tabela e o formulário na mesma página (novo e edição), mais a coluna de quantos eventos cada categoria tem.
+- [x] Nome de categoria repetido, sem diferenciar maiúsculas, aparece como erro no campo.
+- [x] Exclusão de categoria com eventos bloqueada com `BusinessException` (em vez de erro 500 da chave estrangeira).
+- [x] `admin/usuarios`: lista com nome, email, perfil e situação. Botão "Tornar organizador" ou "Retirar organizador" conforme o perfil; ADMIN não tem botão.
+- [x] Regras no `UsuarioService`: conceder troca PARTICIPANTE por ORGANIZADOR, retirar volta a PARTICIPANTE e o perfil ADMIN não muda (nem por POST forjado). Organizador com eventos não perde o perfil, porque os eventos ficariam sem ninguém para encerrar.
+- [x] A troca de perfil vale a partir do próximo login da pessoa (o perfil fica guardado na sessão). A mensagem de sucesso avisa isso.
+- [x] Testes: `AdminCategoriaTests` (10) e `AdminUsuarioTests` (10).
+- **Atenção:** quem vira organizador deixa de acessar `/inscricoes` e `/certificados` (só PARTICIPANTE acessa). As inscrições continuam no banco e voltam a aparecer se o perfil for retirado.
 
 ### N5. Inscrições — RF10, RF11, RF12, RF13, RN03–RN06, RS06 (~8,5h)
 - [ ] **RF10** `GET /eventos/{id}`: só evento PUBLICADO (outro status dá 404). Lista as atividades com vagas restantes (`vagas − countByAtividadeId`). Botão "Inscrever-se" só para PARTICIPANTE.
@@ -406,6 +411,10 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Excluir atividade que tem inscrições | Julia | `Não é possível excluir uma atividade com inscrições.` |
 | Excluir categoria que tem eventos | Nayra | `Não é possível excluir uma categoria que possui eventos.` |
 | Retirar ou conceder perfil a um ADMIN | Nayra | `O perfil de um administrador não pode ser alterado.` |
+| Criar ou renomear categoria com nome que já existe (sem diferenciar maiúsculas) | Nayra | `Já existe uma categoria com este nome.` |
+| Conceder ORGANIZADOR a quem já é organizador | Nayra | `Este usuário já é organizador.` |
+| Retirar ORGANIZADOR de quem não é organizador | Nayra | `Este usuário não é organizador.` |
+| Retirar ORGANIZADOR de quem tem eventos | Nayra | `Não é possível retirar o perfil de um organizador que possui eventos.` |
 
 ### Validação por campo (RT03) — as duas
 
@@ -415,7 +424,7 @@ Estas mensagens aparecem com `th:errors` ao lado do campo. Não chegam ao servic
 |---|---|
 | `@NotBlank` / `@NotNull` | `Campo obrigatório.` |
 | `@Email` | `E-mail inválido.` |
-| `@Size(min = 6)` na senha | `A senha deve ter pelo menos 6 caracteres.` |
+| Mínimo de 6 na senha (`@Pattern`, para não somar com o `@NotBlank` na senha vazia) | `A senha deve ter pelo menos 6 caracteres.` |
 | `@Positive` em `vagas` e `cargaHoraria` | `Deve ser maior que zero.` |
 
 ### Testes JUnit do EX04 (sugestão de Julia, J8)
