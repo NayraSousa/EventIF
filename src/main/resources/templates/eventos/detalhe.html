@@ -39,7 +39,10 @@
                     <p class="mb-1 text-muted">
                         <span th:text="${a.ministrante}">Ministrante</span> &middot;
                         <span th:text="${#temporals.format(a.inicio, 'dd/MM/yyyy HH:mm')}">10/12/2026 14:00</span>
-                        às <span th:text="${#temporals.format(a.fim, 'HH:mm')}">16:00</span> &middot;
+                        <!-- Mesmo dia: só a hora do fim (como na tela 8 da Julia). -->
+                        às <span th:text="${a.fim.toLocalDate() == a.inicio.toLocalDate()}
+                                          ? ${#temporals.format(a.fim, 'HH:mm')}
+                                          : ${#temporals.format(a.fim, 'dd/MM/yyyy HH:mm')}">16:00</span> &middot;
                         <span th:text="${a.cargaHoraria} + 'h'">2h</span>
                     </p>
                     <p class="mb-0 small" th:if="${a.descricao}" th:text="${a.descricao}">Descrição</p>

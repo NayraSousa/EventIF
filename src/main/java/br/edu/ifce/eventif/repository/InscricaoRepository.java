@@ -40,13 +40,25 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, Long> {
     // EX02: atividades em que o usuário já está inscrito e cujo horário cruza com [inicio, fim).
     // Dois horários se cruzam quando cada um começa antes de o outro terminar. Encostar não conta:
     // uma atividade que termina às 10:00 não conflita com outra que começa às 10:00.
+    // Só contam eventos PUBLICADOS: um evento encerrado antes da hora não acontece mais e não ocupa a agenda.
     @Query("""
             select a from Inscricao i join i.atividade a
             where i.usuario.id = :usuarioId and a.inicio < :fim and a.fim > :inicio
+              and a.evento.status = br.edu.ifce.eventif.model.StatusEvento.PUBLICADO
             order by a.inicio""")
     List<Atividade> findAtividadesEmConflito(@Param("usuarioId") Long usuarioId,
                                              @Param("inicio") LocalDateTime inicio,
                                              @Param("fim") LocalDateTime fim);
+
+    // EX02 na página do evento: as inscrições que ainda podem conflitar com alguma coisa, ou seja,
+    // de eventos PUBLICADOS e que ainda não terminaram. O histórico antigo não é carregado.
+    @Query("""
+            select a from Inscricao i join i.atividade a
+            where i.usuario.email = :email and a.fim > :agora
+              and a.evento.status = br.edu.ifce.eventif.model.StatusEvento.PUBLICADO
+            order by a.inicio""")
+    List<Atividade> findAtividadesQuePodemConflitar(@Param("email") String email,
+                                                    @Param("agora") LocalDateTime agora);
 
     // RF10: em quais atividades deste evento o usuário logado já está inscrito.
     List<Inscricao> findByUsuarioEmailAndAtividadeEventoId(String email, Long eventoId);
