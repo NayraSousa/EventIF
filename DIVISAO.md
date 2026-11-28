@@ -49,6 +49,7 @@ Endpoints combinados:
 - **Camadas (RT01):** controller → service → repository. Controller não tem regra de negócio.
 - **Pacote raiz:** definido no Initializr (sugestão: `br.edu.ifce.eventif`), com subpacotes `config`, `controller`, `service`, `repository`, `model`, `exception`.
 - **Erro de regra de negócio:** o service lança `BusinessException(mensagem)`. O controller captura e faz `redirectAttributes.addFlashAttribute("erro", msg)`. Os casos de cada regra e as mensagens exatas estão na seção 9.
+  - **Exceção, usada pelas duas:** quando o erro vem de um formulário (cadastro, categoria, evento, atividade), ele volta na mesma página, sem redirect, para não perder o que foi digitado: `erros.rejectValue(campo, ...)` se pertence a um campo, ou `erros.reject(...)` no topo do formulário.
 - **Sucesso:** `addFlashAttribute("sucesso", msg)`. O layout já exibe os dois.
 - **403:** `AccessDeniedException` não pode ser capturada por handler global. Ela precisa chegar ao Spring Security e virar 403.
 - **Usuário logado:** o controller recebe `Principal`/`Authentication` e passa `principal.getName()` (o email) ao service. Nunca vem de campo de formulário (RS06).
@@ -71,11 +72,12 @@ Endpoints combinados:
 
 | Repository | Métodos |
 |---|---|
-| `UsuarioRepository` | `findByEmail`, `existsByEmail` |
+| `UsuarioRepository` | `findByEmail`, `existsByEmail`, `findAllByOrderByNomeAscIdAsc` (N4), `contarEventosOrganizados` (N4), `buscarComTrava` (N7, `PESSIMISTIC_WRITE`) |
 | `PerfilRepository` | `findByNome` |
 | `EventoRepository` | `Page<Evento> findByStatus(StatusEvento, Pageable)`, `Page<Evento> findByStatusAndCategoriaId(StatusEvento, Long, Pageable)`, `List<Evento> findByOrganizadorEmail(String, Sort)` |
-| `AtividadeRepository` | `findByEventoIdOrderByInicioAsc(Long)` |
-| `InscricaoRepository` | `countByAtividadeId`, `existsByUsuarioIdAndAtividadeId`, `findByUsuarioEmail`, `findByIdAndUsuarioEmail`, `findByAtividadeId`, `findByAtividadeEventoIdAndUsuarioEmailAndPresenteTrueOrderByAtividadeInicioAsc` (J6, com as atividades em ordem) |
+| `CategoriaRepository` | `existsByNomeIgnoreCase`, `existsByNomeIgnoreCaseAndIdNot`, `listarComTotalDeEventos`, `contarEventos` (N4) |
+| `AtividadeRepository` | `findByEventoIdOrderByInicioAsc(Long)`, `buscarComTrava` (N5, `PESSIMISTIC_WRITE`) |
+| `InscricaoRepository` | `countByAtividadeId`, `existsByUsuarioIdAndAtividadeId`, `findByUsuarioEmail`, `findByIdAndUsuarioEmail`, `findByAtividadeId`, `findByAtividadeEventoIdAndUsuarioEmailAndPresenteTrueOrderByAtividadeInicioAsc` (J6, com as atividades em ordem), `findByAtividadeIdOrderByUsuarioNomeAscIdAsc` (J5), `findByUsuarioEmailOrderByAtividadeInicioAscIdAsc` e `findByUsuarioEmailAndAtividadeEventoId` (N5), `findAtividadesEmConflito` e `findAtividadesQuePodemConflitar` (N7). `findByUsuarioEmail` e `findByAtividadeId` hoje só são usados nos testes. |
 
 ### 2.5 Git
 
@@ -94,7 +96,7 @@ Os dois blocos abaixo são feitos em paralelo e revisados uma pela outra. Ningu�
 ### Nayra (~3,5h)
 - [x] Projeto Maven com Java 21 e **Spring Boot 3.5.16** (o Initializr só oferece 4.x hoje e o PDF exige 3.x, então o `pom.xml` foi escrito à mão e só o Maven Wrapper veio do Initializr). Dependências: Web, Thymeleaf, Data JPA, Security, Validation, PostgreSQL, `thymeleaf-extras-springsecurity6`, e H2 só nos testes. Pacote raiz `br.edu.ifce.eventif`.
 - [x] `.gitignore` e branch local renomeado para `main`.
-- [ ] **Primeiro commit e push para `origin/main`. Só depois disso Julia consegue começar.**
+- [x] **Primeiro commit e push para `origin/main`. Só depois disso Julia consegue começar.**
 - [x] `application.yml` com `DB_URL`, `DB_USER` e `DB_PASSWORD` e padrões de desenvolvimento. O banco do compose usa a porta **5432** no host. Se ela estiver ocupada na máquina de quem for rodar, troque a porta no compose (por exemplo `5433:5432`) e ajuste o `DB_URL`.
 - [x] `docker-compose.yml` só com o banco (`docker compose up -d db`). A tarefa N6 acrescenta o serviço da aplicação.
 - [x] Entidades `Usuario`, `Perfil` e `Categoria` e os repositories `UsuarioRepository`, `PerfilRepository` e `CategoriaRepository`. A `@OneToMany` de `Categoria` com `Evento` ficou de fora, porque `Evento` é de Julia (ver o item dela abaixo).
@@ -109,8 +111,8 @@ Os dois blocos abaixo são feitos em paralelo e revisados uma pela outra. Ningu�
 - [x] Esqueleto do `README.md` (seções exigidas pelo PDF, ainda vazias).
 
 ### As duas
-- [ ] Revisar as entidades uma da outra (PR cruzado).
-- [ ] Confirmar a seção 2 deste arquivo. Ajustem o que quiserem e commitem.
+- [x] Revisar as entidades uma da outra (PR cruzado).
+- [x] Confirmar a seção 2 deste arquivo. Ajustem o que quiserem e commitem.
 
 ### Como rodar em desenvolvimento
 
@@ -141,12 +143,12 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - **Pronto quando:** visitante em `/organizador/eventos` vai para o login. PARTICIPANTE na mesma URL recebe 403. Cada perfil vê só o seu menu. ✔ Verificado nos testes e na aplicação rodando.
 
 ### N2. Conta — RF01, RF02, RN01 (~2h)
-- [x] `dto/CadastroForm` com `@NotBlank`, `@Email` e `@Size` (mínimo 6 na senha), mais tamanhos máximos: nome 100, email 150 e senha 72, que é o limite do BCrypt. Sem esses máximos, as entradas longas viravam erro 500.
+- [x] `dto/CadastroForm` com `@NotBlank`, `@Email` e `@Size` (mínimo 6 na senha), mais tamanhos máximos: nome 100, email 150 e senha 72 **bytes**, que é o limite do BCrypt (`@TamanhoMaximoEmBytes`, validação própria: o `@Size` conta caracteres, e letra acentuada ocupa 2 bytes). Sem esses máximos, as entradas longas viravam erro 500.
 - [x] `UsuarioService.cadastrar`: RN01 (email duplicado, inclusive com maiúsculas diferentes, lança `BusinessException`), senha com BCrypt, perfil PARTICIPANTE e `ativo = true`. Cadastros simultâneos com o mesmo email são barrados pela restrição `unique` e mostram a mesma mensagem.
 - [x] `UsuarioService.normalizarEmail`: usado no cadastro e no login, para os dois compararem igual.
 - [x] `CadastroController` e `cadastro.html` com `th:object`/`th:field` e erros por campo (RI02). Email repetido aparece no campo, sem redirect, para não perder o que foi digitado, e junto com os erros dos outros campos (`UsuarioService.emailEmUso`).
 - [x] O mínimo de 6 na senha é um `@Pattern`, não `@Size(min = 6)`, para a senha vazia mostrar só "Campo obrigatório." em vez de duas mensagens. A senha nunca volta preenchida. Sucesso vai para `/login` com flash (RI03).
-- [x] Testes: `UsuarioServiceTests` (4) e `CadastroTests` (10).
+- [x] Testes: `UsuarioServiceTests` (4) e `CadastroTests` (14).
 - **Pronto quando:** email repetido mostra mensagem clara, cadastro leva ao login com mensagem de sucesso e usuário inativo não entra. ✔ Verificado nos testes.
 
 ### N3. Seed de usuários e categorias — RT04 (parte) (~1h)
@@ -188,6 +190,7 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 ### N7. Extra EX02 — sem horários sobrepostos (~1,5h)
 - [x] Query de sobreposição (`InscricaoRepository.findAtividadesEmConflito`): atividades do usuário com `inicio < novoFim AND fim > novoInicio`. Vale entre eventos diferentes. Horários que só encostam (uma termina 10:00, outra começa 10:00) não conflitam.
 - [x] Chamada no `InscricaoService.inscrever`, depois do RN05, com `BusinessException` que cita a atividade conflitante e o horário dela.
+- [x] Só contam inscrições de eventos PUBLICADOS: um evento encerrado antes da hora não acontece mais e não ocupa a agenda. A página do evento carrega só as inscrições que ainda podem conflitar (evento publicado e atividade não terminada).
 - [x] Trava na linha do usuário (`UsuarioRepository.buscarComTrava`, `PESSIMISTIC_WRITE`): sem ela, duas abas inscrevendo a mesma pessoa em duas atividades conflitantes passariam as duas, porque a trava da N5 é por atividade. Ordem das travas: usuário e depois atividade (sem deadlock).
 - [x] Página do evento avisa "Horário em conflito com ..." e esconde o botão "Inscrever-se" dessa atividade.
 - [x] Testes: `ConflitoHorarioTests` (9) e um teste novo em `InscricaoConcorrenciaTests` (duas abas, 5 rodadas). Sem a trava do usuário, ele falha.
@@ -247,6 +250,7 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 ### J7. Seed de eventos e atividades — RT04 (parte) (~1h)
 - [ ] `SeedEventos` com `@Order(2)`: 2 eventos do `organizador@eventif.com`, cada um com 2 ou 3 atividades.
 - [ ] Sugestão: um evento PUBLICADO com atividades futuras e outro ENCERRADO, com inscrição e presença do `participante@eventif.com`. Assim o certificado já pode ser demonstrado.
+- [ ] Usar datas relativas a `LocalDate.now()` (ex.: `now().plusDays(7)`), não datas fixas: com data fixa, o evento PUBLICADO do seed fecha as inscrições quando a data passar (achado da revisão de 28/11).
 
 ### J8. Extra EX04 — testes JUnit (~2,5h)
 - [ ] Testes de service com JUnit e Mockito (sem banco). Cobrir pelo menos 3 regras: RN02 (datas do evento), RN07 (certificado sem presença) e RN05 (vaga esgotada, no service de Nayra). Os casos e as mensagens esperadas estão na seção 9.
@@ -369,7 +373,7 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Situação | Resultado | Mensagem |
 |---|---|---|
 | Atividade de evento PUBLICADO | Segue para as próximas regras | — |
-| Atividade de evento em RASCUNHO ou ENCERRADO (POST forjado) | Rejeita | `Este evento não está aberto para inscrições.` |
+| Atividade de evento em RASCUNHO ou ENCERRADO (POST forjado, ou evento encerrado com a página aberta) | Rejeita e volta para a home (a página desse evento dá 404) | `Este evento não está aberto para inscrições.` |
 | `atividadeId` inexistente | Rejeita | `Atividade não encontrada.` |
 
 ### RN04 — Sem inscrição duplicada — Nayra
@@ -396,6 +400,7 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 |---|---|---|
 | Agora é anterior ao `inicio` da atividade | Apaga a inscrição | `Inscrição cancelada.` |
 | Agora é igual ou posterior ao `inicio` | Rejeita | `Não é possível cancelar: a atividade já começou.` |
+| Evento ENCERRADO, mesmo antes do `inicio` (o organizador pode encerrar antes das datas) | Rejeita; o botão também some. A inscrição guarda a presença e o certificado sai dela | `Não é possível cancelar: o evento já foi encerrado.` |
 | Inscrição de outro usuário (RS06) | 403, sem mensagem de regra | — |
 | Id de inscrição inexistente | 403 (decisão 4) | — |
 
@@ -426,7 +431,7 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Retirar ORGANIZADOR de quem não é organizador | Nayra | `Este usuário não é organizador.` |
 | Retirar ORGANIZADOR de quem tem eventos | Nayra | `Não é possível retirar o perfil de um organizador que possui eventos.` |
 | Inscrever em atividade que já começou | Nayra | `Esta atividade já começou; as inscrições estão encerradas.` |
-| EX02: inscrever em atividade com horário que cruza com outra inscrição da pessoa | Nayra | `Você já está inscrito em "<atividade>" (<data e horário>), que tem horário em conflito com esta atividade.` |
+| EX02: inscrever em atividade com horário que cruza com outra inscrição da pessoa (só contam eventos PUBLICADOS) | Nayra | `Você já está inscrito em "<atividade>" (<data e horário>), que tem horário em conflito com esta atividade.` |
 
 ### Validação por campo (RT03) — as duas
 

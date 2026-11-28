@@ -84,6 +84,7 @@ class ConflitoHorarioTests {
 
     @Test
     void atividadeQueTerminaEmOutroDiaMostraADataDoFimNaMensagem() throws Exception {
+        evento.setDataFim(AS_10H.toLocalDate().plusDays(1));   // evento de dois dias, para a imersão caber nele (RN02)
         Atividade imersao = criarAtividade(evento, "Imersão", AS_10H.minusHours(1), AS_10H.plusDays(1));
         inscricaoRepository.deleteAll(inscricaoRepository.findByUsuarioEmail(LIA));
         inscricaoRepository.save(new Inscricao(lia, imersao));
@@ -128,9 +129,22 @@ class ConflitoHorarioTests {
         Atividade oficina = criarAtividade(evento, "Oficina das 11h", AS_10H.plusHours(1), AS_10H.plusHours(3));
         Inscricao naPalestra = inscricaoRepository.findByUsuarioEmail(LIA).getFirst();
 
-        mockMvc.perform(post("/inscricoes/{id}/cancelar", naPalestra.getId()).with(comoLia()).with(csrf()));
+        mockMvc.perform(post("/inscricoes/{id}/cancelar", naPalestra.getId()).with(comoLia()).with(csrf()))
+                .andExpect(flash().attribute("sucesso", "Inscrição cancelada."));
 
         inscrever(oficina).andExpect(flash().attribute("sucesso", "Inscrição realizada com sucesso!"));
+    }
+
+    @Test
+    void inscricaoEmEventoEncerradoNaoOcupaAAgenda() throws Exception {
+        // O organizador encerrou o evento da palestra antes da hora: ela não vai acontecer.
+        evento.setStatus(StatusEvento.ENCERRADO);
+        Evento outro = criarEvento("Congresso N7");
+        Atividade mesa = criarAtividade(outro, "Mesa-redonda", AS_10H.plusMinutes(30), AS_10H.plusMinutes(90));
+
+        mockMvc.perform(get("/eventos/{id}", outro.getId()).with(comoLia()))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Horário em conflito com"))));
+        inscrever(mesa).andExpect(flash().attribute("sucesso", "Inscrição realizada com sucesso!"));
     }
 
     @Test
