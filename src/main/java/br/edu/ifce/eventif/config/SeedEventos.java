@@ -36,8 +36,9 @@ import java.util.Optional;
  * o evento publicado deixaria de aceitar inscrições quando a data passasse.
  *
  * @Order(2): roda depois do SeedUsuarios (@Order(1)), que cria o organizador, o participante e as
- * categorias. É idempotente: cada evento só é criado se o organizador ainda não tem um com o mesmo
- * título, então reiniciar a aplicação não duplica nada.
+ * categorias. É idempotente: os eventos só são criados enquanto o organizador do seed não tem nenhum
+ * evento, então reiniciar a aplicação não duplica nada. A checagem não é pelo título: se o organizador
+ * renomeasse um evento do seed, o reinício seguinte criaria outro igual (achado da revisão de 29/11).
  *
  * Os dados entram direto pelos repositories, sem passar pelos services: a inscrição e a presença
  * do evento encerrado não seriam possíveis pelas regras normais (RN03, RN06), e isso é de propósito.
@@ -77,19 +78,14 @@ public class SeedEventos implements CommandLineRunner {
             return;
         }
 
-        LocalDate hoje = LocalDate.now();
-        List<String> existentes = eventoRepository
-                .findByOrganizadorEmail(SeedUsuarios.EMAIL_ORGANIZADOR, Sort.unsorted()).stream()
-                .map(Evento::getTitulo)
-                .toList();
+        if (!eventoRepository.findByOrganizadorEmail(SeedUsuarios.EMAIL_ORGANIZADOR, Sort.unsorted()).isEmpty()) {
+            return;   // já rodou antes (ou o organizador já criou os próprios eventos)
+        }
 
-        if (!existentes.contains(EVENTO_PUBLICADO)) {
-            criarEventoPublicado(organizador.get(), categoria(categorias, SeedUsuarios.CATEGORIA_SEMANA), hoje);
-        }
-        if (!existentes.contains(EVENTO_ENCERRADO)) {
-            criarEventoEncerrado(organizador.get(), participante.get(),
-                    categoria(categorias, SeedUsuarios.CATEGORIA_CONGRESSO), hoje);
-        }
+        LocalDate hoje = LocalDate.now();
+        criarEventoPublicado(organizador.get(), categoria(categorias, SeedUsuarios.CATEGORIA_SEMANA), hoje);
+        criarEventoEncerrado(organizador.get(), participante.get(),
+                categoria(categorias, SeedUsuarios.CATEGORIA_CONGRESSO), hoje);
     }
 
     /** Daqui a 7 a 9 dias, aberto para inscrição. Sem inscrições: o participante se inscreve na demonstração. */

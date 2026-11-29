@@ -147,6 +147,21 @@ class OrganizadorAtividadeTests {
     }
 
     @Test
+    void textoEmCampoNumericoMostraMensagemEmPortugues() throws Exception {
+        Evento evento = criarEvento("Evento", ana, StatusEvento.RASCUNHO);
+
+        mockMvc.perform(formularioValido(post("/organizador/eventos/{id}/atividades", evento.getId()),
+                        "vagas", "abc", "cargaHoraria", "1.5", "inicio", "ontem")
+                        .with(comoAna()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Informe um número inteiro.")))
+                .andExpect(content().string(containsString("Informe uma data e hora válidas.")))
+                .andExpect(content().string(not(containsString("Failed to convert"))));
+
+        assertThat(atividadeRepository.findByEventoIdOrderByInicioAsc(evento.getId())).isEmpty();
+    }
+
+    @Test
     void fimIgualOuAnteriorAoInicioERejeitado() throws Exception {
         Evento evento = criarEvento("Evento", ana, StatusEvento.RASCUNHO);
         String mensagem = "O fim da atividade deve ser posterior ao início.";
@@ -249,6 +264,27 @@ class OrganizadorAtividadeTests {
         entityManager.flush();
         entityManager.clear();
         assertThat(atividadeRepository.findById(atividade.getId())).isEmpty();
+    }
+
+    @Test
+    void eventoPublicadoNaoFicaSemAtividade() throws Exception {
+        Evento evento = criarEvento("Evento", ana, StatusEvento.PUBLICADO);
+        Atividade primeira = criarAtividade(evento, "Palestra", 30);
+        Atividade segunda = criarAtividade(evento, "Oficina", 30);
+
+        // Com duas, a primeira sai normalmente.
+        mockMvc.perform(post("/organizador/atividades/{id}/excluir", primeira.getId()).with(comoAna()).with(csrf()))
+                .andExpect(flash().attribute("sucesso", "Atividade excluída."));
+        // A última fica.
+        mockMvc.perform(post("/organizador/atividades/{id}/excluir", segunda.getId()).with(comoAna()).with(csrf()))
+                .andExpect(redirectedUrl("/organizador/eventos/" + evento.getId() + "/atividades"))
+                .andExpect(flash().attribute("erro",
+                        "Um evento publicado precisa ter pelo menos uma atividade. Cadastre outra antes de excluir esta."));
+
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(atividadeRepository.findById(primeira.getId())).isEmpty();
+        assertThat(atividadeRepository.findById(segunda.getId())).isPresent();
     }
 
     @Test

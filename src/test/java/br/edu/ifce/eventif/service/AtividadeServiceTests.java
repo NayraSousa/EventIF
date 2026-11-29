@@ -5,6 +5,7 @@ import br.edu.ifce.eventif.exception.BusinessException;
 import br.edu.ifce.eventif.model.Atividade;
 import br.edu.ifce.eventif.model.Categoria;
 import br.edu.ifce.eventif.model.Evento;
+import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.model.TipoAtividade;
 import br.edu.ifce.eventif.model.Usuario;
 import br.edu.ifce.eventif.repository.AtividadeRepository;
@@ -152,6 +153,18 @@ class AtividadeServiceTests {
 
         assertThat(evento.getAtividades()).doesNotContain(atividade);
         verify(atividadeRepository).buscarComTrava(5L);   // a trava da correção da J4
+    }
+
+    @Test
+    void naoExcluiAUltimaAtividadeDeEventoPublicado() {
+        evento.setStatus(StatusEvento.PUBLICADO);
+        Atividade atividade = atividadeSalva(5L, 30);
+        when(inscricaoRepository.countByAtividadeId(5L)).thenReturn(0L);
+
+        assertThatThrownBy(() -> atividadeService.excluir(5L, ANA))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage(AtividadeService.MSG_EXCLUIR_ULTIMA_PUBLICADO);
+        assertThat(evento.getAtividades()).containsExactly(atividade);
     }
 
     // ---------- auxiliares ----------

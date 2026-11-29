@@ -33,4 +33,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     // RF04: organizador com eventos não perde o perfil (os eventos ficariam sem quem os gerencie).
     @Query("select count(e) from Evento e where e.organizador.id = :usuarioId")
     long contarEventosOrganizados(@Param("usuarioId") Long usuarioId);
+
+    // RF04: participante com inscrições não vira organizador (perderia o acesso a elas e aos certificados).
+    @Query("select count(i) from Inscricao i where i.usuario.id = :usuarioId")
+    long contarInscricoes(@Param("usuarioId") Long usuarioId);
 }

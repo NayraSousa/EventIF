@@ -166,9 +166,9 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - [x] Nome de categoria repetido, sem diferenciar maiúsculas, aparece como erro no campo.
 - [x] Exclusão de categoria com eventos bloqueada com `BusinessException` (em vez de erro 500 da chave estrangeira).
 - [x] `admin/usuarios`: lista com nome, email, perfil e situação. Botão "Tornar organizador" ou "Retirar organizador" conforme o perfil; ADMIN não tem botão.
-- [x] Regras no `UsuarioService`: conceder troca PARTICIPANTE por ORGANIZADOR, retirar volta a PARTICIPANTE e o perfil ADMIN não muda (nem por POST forjado). Organizador com eventos não perde o perfil, porque os eventos ficariam sem ninguém para encerrar.
-- [x] A troca de perfil vale a partir do próximo login da pessoa (o perfil fica guardado na sessão). A mensagem de sucesso avisa isso.
-- [x] Testes: `AdminCategoriaTests` (10) e `AdminUsuarioTests` (10).
+- [x] Regras no `UsuarioService`: conceder troca PARTICIPANTE por ORGANIZADOR, retirar volta a PARTICIPANTE e o perfil ADMIN não muda (nem por POST forjado). Organizador com eventos não perde o perfil, porque os eventos ficariam sem ninguém para encerrar. Participante com inscrições não vira organizador, porque `/inscricoes` e `/certificados` são só de PARTICIPANTE: ele perderia o acesso a elas e aos certificados, não conseguiria cancelar, e as inscrições continuariam ocupando vagas (achado da revisão de 29/11). A promoção trava a linha do usuário, com a mesma trava da inscrição (EX02).
+- [x] A troca de perfil vale a partir do próximo login da pessoa (o perfil fica guardado na sessão). A mensagem de sucesso avisa isso. Para a sessão antiga não abrir brecha, o `InscricaoService.inscrever` confere no banco se a pessoa ainda é PARTICIPANTE.
+- [x] Testes: `AdminCategoriaTests` (10) e `AdminUsuarioTests` (12).
 - **Atenção:** quem vira organizador deixa de acessar `/inscricoes` e `/certificados` (só PARTICIPANTE acessa). As inscrições continuam no banco e voltam a aparecer se o perfil for retirado.
 
 ### N5. Inscrições — RF10, RF11, RF12, RF13, RN03–RN06, RS06 (~8,5h)
@@ -239,7 +239,9 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] Devolver o botão "Atividades" na lista de eventos (`organizador/eventos/lista.html`).
 - [x] Bloquear criar, editar e excluir atividade de evento ENCERRADO (usar `EventoService.buscarParaEdicao`). A lista de um evento encerrado abre só para leitura.
 - [x] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`). A atividade é travada com `AtividadeRepository.buscarComTrava` (a mesma trava da inscrição, N5) antes de contar os inscritos, para uma inscrição simultânea não causar erro 500 nem deixar mais inscritos que vagas. Testado em `AtividadeConcorrenciaTests` (2).
-- [x] Testes em `OrganizadorAtividadeTests` (15): lista com inscritos, botão na lista de eventos, criação com `eventoId` forjado ignorado, validação por campo, RN02 (fim antes ou igual ao início, fora do período, primeiro e último dia), edição, vagas x inscritos, excluir com e sem inscrição, evento encerrado, 403 em todas as rotas, PARTICIPANTE barrado e 404.
+- [x] A última atividade de um evento PUBLICADO não pode ser excluída, pela mesma razão de "publicar exige pelo menos uma atividade" (J3): o evento ficaria na home sem nada em que se inscrever. Em RASCUNHO pode ficar vazio (achado da revisão de 29/11, corrigido por Nayra).
+- [x] `messages.properties` com as mensagens `typeMismatch` em português: texto em campo numérico ou de data mostrava a mensagem do Spring em inglês (achado da revisão de 29/11, corrigido por Nayra).
+- [x] Testes em `OrganizadorAtividadeTests` (17): lista com inscritos, botão na lista de eventos, criação com `eventoId` forjado ignorado, validação por campo, texto em campo numérico e de data, RN02 (fim antes ou igual ao início, fora do período, primeiro e último dia), edição, vagas x inscritos, excluir com e sem inscrição, última atividade de evento publicado, evento encerrado, 403 em todas as rotas, PARTICIPANTE barrado e 404.
 - **Pronto quando:** trocar o id do evento ou da atividade na URL dá 403, e atividade fora do período do evento é recusada com mensagem. ✔ Verificado nos testes.
 
 ### J5. Inscritos e presença — RF08, tela 9 (~2,5h)
@@ -260,16 +262,16 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] "Semana de Computação" (Semana de Curso): PUBLICADO, de hoje + 7 a hoje + 9 dias, sem inscrições. A oficina "Git e GitHub na prática" tem só 2 vagas, para demonstrar "Vagas esgotadas" (RN05).
 - [x] "Congresso de Tecnologia" (Congresso): ENCERRADO, há 20 e 19 dias. O `participante@eventif.com` está inscrito nas três atividades, com presença em duas: o certificado mostra 5 horas, e "Minhas inscrições" mostra Sim, Sim e Não.
 - [x] Datas relativas a `LocalDate.now()`, nunca fixas.
-- [x] Idempotente: cada evento só é criado se o organizador ainda não tem um com o mesmo título. Se a categoria do seed foi renomeada ou apagada, usa a primeira que existir.
+- [x] Idempotente: os eventos só são criados enquanto o `organizador@eventif.com` não tem nenhum evento. Antes a checagem era pelo título, e renomear um evento do seed fazia o reinício seguinte criar outro igual (achado da revisão de 29/11, corrigido por Nayra). Se a categoria do seed foi renomeada ou apagada, usa a primeira que existir.
 - [x] O seed também roda nos testes. `HomeTests.semEventosMostraAviso` apaga os eventos antes, e `SegurancaTests` passou a usar `/certificados/999999` (o id 1 agora é um evento do seed).
-- [x] Testes em `SeedEventosTests` (5): datas relativas e atividades dentro do período, presença do participante, home e inscrição, certificado e idempotência.
+- [x] Testes em `SeedEventosTests` (6): datas relativas e atividades dentro do período, presença do participante, home e inscrição, certificado, idempotência e evento renomeado.
 
 ### J8. Extra EX04 — testes JUnit (~2,5h)
 - [x] Testes de service com JUnit 5 e Mockito (`@ExtendWith(MockitoExtension.class)`), sem Spring e sem banco: os repositories são mocks. Rodam em cerca de 1 segundo.
   - `EventoServiceTests` (9): **RN02** (fim antes do início, evento de um dia, encolher o período com atividade fora), RS05 (outro organizador e id inexistente), publicar sem atividade, publicar, encerrar rascunho e editar encerrado.
-  - `AtividadeServiceTests` (9): RN02 da atividade (fim igual ao início, antes e depois do evento, primeiro e último dia), evento encerrado, vagas x inscritos e excluir com e sem inscrições (inclui a trava da J4).
+  - `AtividadeServiceTests` (10): RN02 da atividade (fim igual ao início, antes e depois do evento, primeiro e último dia), evento encerrado, vagas x inscritos, excluir com e sem inscrições (inclui a trava da J4) e última atividade de evento publicado.
   - `CertificadoServiceTests` (5): **RN07** (encerrado sem presença, publicado, rascunho, inexistente e certificado com a soma das horas).
-  - `InscricaoServiceTests` (11, serviço da Nayra): **RN05** (vaga esgotada e última vaga), RN03, RN04 (duplicada e duplo clique), EX02, RN06, cancelar em evento encerrado e RS06.
+  - `InscricaoServiceTests` (12, serviço da Nayra): **RN05** (vaga esgotada e última vaga), RN03, RN04 (duplicada e duplo clique), EX02, RN06, cancelar em evento encerrado, RS06 e perfil conferido no banco.
 - [x] Conferido que os testes pegam erro de verdade: com a RN02 do evento ou a RN05 desligadas no service, o teste correspondente falha.
 - [x] `mvn test` passando.
 
@@ -443,12 +445,15 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Publicar evento sem nenhuma atividade | Julia | `Cadastre pelo menos uma atividade antes de publicar o evento.` |
 | Reduzir `vagas` abaixo do número de inscritos | Julia | `As vagas não podem ser menores que o número de inscritos (N).` |
 | Excluir atividade que tem inscrições | Julia | `Não é possível excluir uma atividade com inscrições.` |
+| Excluir a última atividade de um evento PUBLICADO | Julia | `Um evento publicado precisa ter pelo menos uma atividade. Cadastre outra antes de excluir esta.` |
 | Excluir categoria que tem eventos | Nayra | `Não é possível excluir uma categoria que possui eventos.` |
 | Retirar ou conceder perfil a um ADMIN | Nayra | `O perfil de um administrador não pode ser alterado.` |
 | Criar ou renomear categoria com nome que já existe (sem diferenciar maiúsculas) | Nayra | `Já existe uma categoria com este nome.` |
 | Conceder ORGANIZADOR a quem já é organizador | Nayra | `Este usuário já é organizador.` |
 | Retirar ORGANIZADOR de quem não é organizador | Nayra | `Este usuário não é organizador.` |
 | Retirar ORGANIZADOR de quem tem eventos | Nayra | `Não é possível retirar o perfil de um organizador que possui eventos.` |
+| Conceder ORGANIZADOR a quem tem inscrições | Nayra | `Não é possível tornar organizador um participante que tem inscrições: ele perderia o acesso a elas e aos certificados.` |
+| Inscrever quem foi promovido a organizador com a sessão antiga aberta | Nayra | `Só participantes podem se inscrever. Se o seu perfil mudou, saia e entre de novo.` |
 | Inscrever em atividade que já começou | Nayra | `Esta atividade já começou; as inscrições estão encerradas.` |
 | EX02: inscrever em atividade com horário que cruza com outra inscrição da pessoa (só contam eventos PUBLICADOS) | Nayra | `Você já está inscrito em "<atividade>" (<data e horário>), que tem horário em conflito com esta atividade.` |
 

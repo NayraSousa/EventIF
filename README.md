@@ -122,7 +122,7 @@ Com a 5432 ocupada, use `DB_PORT=5433` no primeiro comando e `DB_URL=jdbc:postgr
 ./mvnw test
 ```
 
-São **191 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
+São **198 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
 - **Integração:** sobem a aplicação e passam pelo controller, pela segurança, pelo template e pelo banco.
 - **Unidade:** testam só os services, com JUnit e Mockito (extra EX04).
 
@@ -156,7 +156,7 @@ Os eventos do seed têm datas relativas ao dia em que a aplicação sobe pela pr
 | **Semana de Computação** | PUBLICADO, daqui a 7 a 9 dias, sem inscrições | Inscrição, cancelamento e vagas. A oficina "Git e GitHub na prática" tem só 2 vagas, para mostrar "Vagas esgotadas". |
 | **Congresso de Tecnologia** | ENCERRADO, há 20 dias | O participante tem presença em 2 das 3 atividades. O certificado mostra as duas e 5 horas no total. |
 
-Para criar outro participante, use "Criar conta" na tela de login. Para ter outro organizador, o admin o promove em "Usuários" (vale a partir do próximo login da pessoa).
+Para criar outro participante, use "Criar conta" na tela de login. Para ter outro organizador, o admin o promove em "Usuários" (vale a partir do próximo login da pessoa). Só dá para promover quem ainda não tem inscrições, então o `participante@eventif.com` do seed não pode ser promovido: crie uma conta nova para isso.
 
 ### Roteiro rápido
 
@@ -235,7 +235,7 @@ src/test/java/br/edu/ifce/eventif/
 
 Limitações conhecidas:
 - **Certificado em PDF:** o certificado é uma página pronta para impressão. Para ter o arquivo, use "Imprimir" e escolha "Salvar como PDF" no navegador. A aplicação não gera o PDF sozinha.
-- **Troca de perfil:** promover ou rebaixar um usuário só vale no próximo login dele, porque o perfil fica guardado na sessão.
+- **Troca de perfil:** promover ou rebaixar um usuário só vale no próximo login dele, porque o perfil fica guardado na sessão. Cada usuário tem um perfil só, por isso quem já tem inscrições não pode ser promovido (perderia o acesso a elas e aos certificados).
 - **Horários alterados depois das inscrições:** se o organizador mudar o horário de uma atividade que já tem inscritos, pode surgir conflito entre inscrições que já existiam. O EX02 vale no momento da inscrição.
 - **Banco sem migrations:** as tabelas são criadas e ajustadas pelo Hibernate (`ddl-auto: update`), sem Flyway ou Liquibase.
 - **Extras:** os outros extras do enunciado, além de EX02 e EX04, não foram implementados.

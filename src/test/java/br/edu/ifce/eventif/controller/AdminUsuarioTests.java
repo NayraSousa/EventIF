@@ -1,12 +1,17 @@
 package br.edu.ifce.eventif.controller;
 
 import br.edu.ifce.eventif.config.SeedUsuarios;
+import br.edu.ifce.eventif.model.Atividade;
 import br.edu.ifce.eventif.model.Categoria;
 import br.edu.ifce.eventif.model.Evento;
+import br.edu.ifce.eventif.model.Inscricao;
 import br.edu.ifce.eventif.model.Perfil;
+import br.edu.ifce.eventif.model.StatusEvento;
+import br.edu.ifce.eventif.model.TipoAtividade;
 import br.edu.ifce.eventif.model.Usuario;
 import br.edu.ifce.eventif.repository.CategoriaRepository;
 import br.edu.ifce.eventif.repository.EventoRepository;
+import br.edu.ifce.eventif.repository.InscricaoRepository;
 import br.edu.ifce.eventif.repository.UsuarioRepository;
 import br.edu.ifce.eventif.service.UsuarioService;
 import jakarta.persistence.EntityManager;
@@ -19,6 +24,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,6 +63,9 @@ class AdminUsuarioTests {
 
     @Autowired
     private CategoriaRepository categoriaRepository;
+
+    @Autowired
+    private InscricaoRepository inscricaoRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -166,8 +175,50 @@ class AdminUsuarioTests {
                 .andExpect(authenticated().withRoles("ORGANIZADOR"));
     }
 
+    @Test
+    void participanteComInscricoesNaoViraOrganizador() throws Exception {
+        Usuario usuario = usuarioService.cadastrar("Kaio", "kaio.n4@teste.com", "segredo123");
+        Atividade atividade = atividadeEmEventoPublicado();
+        inscricaoRepository.save(new Inscricao(usuario, atividade));
+
+        mockMvc.perform(post("/admin/usuarios/{id}/conceder-organizador", usuario.getId()).with(comoAdmin()).with(csrf()))
+                .andExpect(redirectedUrl("/admin/usuarios"))
+                .andExpect(flash().attribute("erro", "Não é possível tornar organizador um participante que tem "
+                        + "inscrições: ele perderia o acesso a elas e aos certificados."));
+
+        assertThat(perfisDe(usuario)).containsExactly(Perfil.PARTICIPANTE);
+    }
+
+    @Test
+    void promovidoComASessaoAntigaNaoConsegueSeInscrever() throws Exception {
+        Usuario usuario = usuarioService.cadastrar("Lara", "lara.n4@teste.com", "segredo123");
+        Atividade atividade = atividadeEmEventoPublicado();
+        usuarioService.concederOrganizador(usuario.getId());
+
+        // A sessão ainda diz PARTICIPANTE (o perfil só muda no próximo login), mas o banco já diz ORGANIZADOR.
+        mockMvc.perform(post("/inscricoes").param("atividadeId", atividade.getId().toString())
+                        .with(user("lara.n4@teste.com").roles("PARTICIPANTE")).with(csrf()))
+                .andExpect(flash().attribute("erro",
+                        "Só participantes podem se inscrever. Se o seu perfil mudou, saia e entre de novo."));
+
+        assertThat(inscricaoRepository.countByAtividadeId(atividade.getId())).isZero();
+    }
+
     private RequestPostProcessor comoAdmin() {
         return user(SeedUsuarios.EMAIL_ADMIN).roles("ADMIN");
+    }
+
+    private Atividade atividadeEmEventoPublicado() {
+        LocalDateTime inicio = LocalDateTime.now().plusDays(5).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        Categoria categoria = categoriaRepository.save(new Categoria("Categoria N4 inscrições"));
+        Usuario organizador = usuarioRepository.findByEmail(SeedUsuarios.EMAIL_ORGANIZADOR).orElseThrow();
+        Evento evento = new Evento("Evento N4", inicio.toLocalDate(), inicio.toLocalDate(), categoria, organizador);
+        Atividade atividade = new Atividade("Palestra N4", "Prof. N4", TipoAtividade.PALESTRA,
+                inicio, inicio.plusHours(2), 10, 2);
+        evento.adicionarAtividade(atividade);
+        evento.setStatus(StatusEvento.PUBLICADO);
+        eventoRepository.save(evento);   // cascade salva a atividade
+        return atividade;
     }
 
     // flush grava as mudanças e clear esvazia o cache do Hibernate: o findById relê do banco,

@@ -6,6 +6,7 @@ import br.edu.ifce.eventif.model.Inscricao;
 import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.repository.EventoRepository;
 import br.edu.ifce.eventif.repository.InscricaoRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -43,6 +44,7 @@ class SeedEventosTests {
     @Autowired private SeedEventos seedEventos;
     @Autowired private EventoRepository eventoRepository;
     @Autowired private InscricaoRepository inscricaoRepository;
+    @Autowired private EntityManager entityManager;
 
     @Test
     void criaOEventoPublicadoComDatasRelativasAHoje() {
@@ -110,6 +112,18 @@ class SeedEventosTests {
         assertThat(eventosDoOrganizador()).hasSize(antes);
         assertThat(eventosDoOrganizador()).filteredOn(e -> e.getTitulo().equals(SeedEventos.EVENTO_PUBLICADO)).hasSize(1);
         assertThat(eventosDoOrganizador()).filteredOn(e -> e.getTitulo().equals(SeedEventos.EVENTO_ENCERRADO)).hasSize(1);
+    }
+
+    @Test
+    void eventoRenomeadoNaoEhCriadoDeNovo() {
+        int antes = eventosDoOrganizador().size();
+        evento(SeedEventos.EVENTO_PUBLICADO).setTitulo("Semana de Computação 2026");
+        entityManager.flush();
+
+        seedEventos.run();
+
+        assertThat(eventosDoOrganizador()).hasSize(antes);
+        assertThat(eventosDoOrganizador()).noneMatch(e -> e.getTitulo().equals(SeedEventos.EVENTO_PUBLICADO));
     }
 
     // ---------- auxiliares ----------
