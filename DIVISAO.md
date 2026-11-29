@@ -181,7 +181,7 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
   - [x] RN05: vagas esgotadas. `AtividadeRepository.buscarComTrava` usa `@Lock(PESSIMISTIC_WRITE)` (`SELECT ... FOR UPDATE`).
   - [x] Mensagem de cada regra igual à seção 9. Sucesso e erro voltam para a página do evento.
 - [x] **RF12** `POST /inscricoes/{id}/cancelar`: `findByIdAndUsuarioEmail` (RS06). Inscrição de outra pessoa ou inexistente dá 403. RN06: só antes do início. Cancelar apaga o registro (decisão 2).
-- [x] **RF13** `GET /inscricoes` (`inscricoes/lista.html`): só as do usuário logado, em ordem de início, com presença (Sim, Não, Aguardando: "Não" só depois do evento encerrado). Botão Cancelar só antes do início. Link para `/certificados/{eventoId}` quando o evento está ENCERRADO e houve presença.
+- [x] **RF13** `GET /inscricoes` (`inscricoes/lista.html`): só as do usuário logado, em ordem de início, com presença (Sim, Não, Aguardando: "Não" só depois do evento encerrado; "Evento cancelado" quando o evento foi cancelado). Botão Cancelar só antes do início. Link para `/certificados/{eventoId}` quando o evento está ENCERRADO e houve presença.
 - [x] Testes: `InscricaoTests` (19) e `InscricaoConcorrenciaTests` (2: seis pessoas na última vaga e duplo clique, com threads de verdade). Sem a trava, o teste de concorrência falha.
 - [x] Conferido também no PostgreSQL: inscrever, duplicada, minhas inscrições e cancelar.
 - **Pronto quando:** não existe forma de ver ou cancelar a inscrição de outro usuário, nem de inscrever em RASCUNHO, duplicado ou sem vaga. ✔ Verificado nos testes.
@@ -224,11 +224,13 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] **RS05:** `EventoService.buscarDoOrganizador(id, email)`: evento de outro organizador lança `AccessDeniedException` (403) e id inexistente lança `RecursoNaoEncontradoException` (404). Todos os endpoints com `{id}` passam por ele, inclusive o POST de edição com formulário inválido. **J4 e J5 devem usar o mesmo método.**
 - [x] RN02: `dataFim ≥ dataInicio` (evento de um dia é aceito). Ao editar as datas, as atividades já cadastradas são revalidadas. Erros de regra aparecem no topo do formulário, sem perder o que foi digitado.
 - [x] **RF06** publicar (RASCUNHO → PUBLICADO) e encerrar (PUBLICADO → ENCERRADO). Transição inválida lança `BusinessException` com a mensagem da seção 9. A lista só mostra os botões válidos para cada status.
+- [x] Encerrar só a partir do último dia do evento (`dataFim`), e novo status **CANCELADO** (PUBLICADO → CANCELADO, botão "Cancelar evento") só antes do início da primeira atividade (decisão 6 da seção 9). Evento cancelado sai da home, fica congelado como o encerrado e não tem certificado. Entre os dois (evento em andamento), a lista mostra "Encerrar a partir de dd/MM/yyyy". (Decisão da revisão de 29/11, feita por Nayra.)
+- [x] Criar evento confere no banco se a pessoa ainda é ORGANIZADOR, com a trava do usuário: quem teve o perfil retirado com a sessão aberta não cria evento (decisão da revisão de 29/11, feita por Nayra).
 - [x] Excluir só em RASCUNHO (as atividades saem junto, por cascade).
 - [x] Evento ENCERRADO não pode ser editado (`buscarParaEdicao`), porque os certificados (RN07) saem dele. O botão "Editar" some da lista e a URL direta volta para a lista com mensagem.
 - [x] Publicar exige pelo menos uma atividade, para não aparecer na home um evento sem nada em que se inscrever. Com a J4, as atividades são cadastradas pela tela 8.
 - [x] O botão "Atividades" da lista entrou com a J4.
-- [x] Testes em `OrganizadorEventoTests` (15): lista por dono, criação em RASCUNHO com campos forjados ignorados, validação por campo, RN02 (fim antes do início, evento de um dia, encolher o período com atividade fora), edição, publicar/encerrar, publicar sem atividade, editar encerrado, transições inválidas, excluir, 403 em todas as rotas e 404 para id inexistente.
+- [x] Testes em `OrganizadorEventoTests` (15): lista por dono, criação em RASCUNHO com campos forjados ignorados, validação por campo, RN02 (fim antes do início, evento de um dia, encolher o período com atividade fora), edição, publicar/encerrar, publicar sem atividade, editar encerrado, transições inválidas, excluir, 403 em todas as rotas e 404 para id inexistente. As regras de data e de perfil ficam em `RegrasDeDatasTests` (11, de Nayra): encerrar antes e no último dia, cancelar antes e depois do início, cancelar rascunho, evento cancelado congelado e fora da agenda, presença antes e depois do início e organizador rebaixado com a sessão aberta.
 - **Pronto quando:** trocar o id na URL por um evento de outro organizador dá 403 em ver, editar, excluir, publicar e encerrar. ✔ Verificado nos testes. (Ver o evento = página de atividades, que vem na J4.)
 
 ### J4. Atividades — RF07, RN02 (atividade), tela 8 (~4h)
@@ -248,7 +250,8 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] `GET /organizador/atividades/{id}/inscritos` (`OrganizadorPresencaController`, `organizador/atividades/inscritos.html`) com um checkbox `presente` por inscrito, em ordem alfabética. Botão "Inscritos" em cada atividade da tela 8.
 - [x] `POST` na mesma URL que salva a presença em lote (`PresencaService.registrar`): os marcados ficam `true`, os desmarcados `false`. Só as inscrições da própria atividade mudam: um id de outra atividade forjado no POST é ignorado.
 - [x] Verificar o dono do evento da atividade (RS05), por `AtividadeService.buscarDoOrganizador`: outro organizador dá 403 e id inexistente dá 404.
-- [x] Evento ENCERRADO fica congelado: a lista abre só para leitura (checkboxes desabilitados, sem "Salvar") e o POST é recusado com `Não é possível editar um evento encerrado.`. Por isso a presença deve ser marcada antes de encerrar; a confirmação do botão "Encerrar" avisa isso. Combina com a N5, em que "Não" só aparece depois do encerramento.
+- [x] Evento ENCERRADO fica congelado: a lista abre só para leitura (checkboxes desabilitados, sem "Salvar") e o POST é recusado com `Não é possível editar um evento encerrado.`. Por isso a presença deve ser marcada antes de encerrar; a confirmação do botão "Encerrar" avisa isso. Combina com a N5, em que "Não" só aparece depois do encerramento. Evento CANCELADO também fica só para leitura.
+- [x] A presença só pode ser marcada a partir do início da atividade: antes disso a lista abre só para leitura, com o aviso, e o POST é recusado. Como o participante só cancela antes do início (RN06), o cancelamento nunca apaga uma presença (decisão da revisão de 29/11, feita por Nayra).
 - [x] Testes em `PresencaTests` (10).
 
 ### J6. Certificado — RF14, RN07, tela 5 (~3h)
@@ -268,7 +271,7 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 
 ### J8. Extra EX04 — testes JUnit (~2,5h)
 - [x] Testes de service com JUnit 5 e Mockito (`@ExtendWith(MockitoExtension.class)`), sem Spring e sem banco: os repositories são mocks. Rodam em cerca de 1 segundo.
-  - `EventoServiceTests` (9): **RN02** (fim antes do início, evento de um dia, encolher o período com atividade fora), RS05 (outro organizador e id inexistente), publicar sem atividade, publicar, encerrar rascunho e editar encerrado.
+  - `EventoServiceTests` (9, `criar` agora usa a trava do usuário e confere o perfil): **RN02** (fim antes do início, evento de um dia, encolher o período com atividade fora), RS05 (outro organizador e id inexistente), publicar sem atividade, publicar, encerrar rascunho e editar encerrado.
   - `AtividadeServiceTests` (10): RN02 da atividade (fim igual ao início, antes e depois do evento, primeiro e último dia), evento encerrado, vagas x inscritos, excluir com e sem inscrições (inclui a trava da J4) e última atividade de evento publicado.
   - `CertificadoServiceTests` (5): **RN07** (encerrado sem presença, publicado, rascunho, inexistente e certificado com a soma das horas).
   - `InscricaoServiceTests` (12, serviço da Nayra): **RN05** (vaga esgotada e última vaga), RN03, RN04 (duplicada e duplo clique), EX02, RN06, cancelar em evento encerrado, RS06 e perfil conferido no banco.
@@ -368,6 +371,16 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 3. **Email normalizado** (`trim` e minúsculas) no cadastro e no login.
 4. **Inscrição de outro usuário (RS06) dá 403**, igual ao RS05 (`findByIdAndUsuarioEmail(...).orElseThrow(AccessDeniedException)`).
 5. **Vagas restantes** = `vagas` − número de inscrições da atividade. Sem lista de espera.
+6. **Regras de data do evento (revisão de 29/11).** Cada ação tem a sua janela, e elas não se cruzam:
+
+   | Ação | Quando pode |
+   |---|---|
+   | Inscrever e cancelar inscrição | Até o início da atividade |
+   | Cancelar evento | Até o início da primeira atividade |
+   | Marcar presença | A partir do início da atividade |
+   | Encerrar evento | A partir do último dia do evento |
+
+   Assim não dá para emitir certificado de algo que não aconteceu, e cancelar (inscrição ou evento) nunca apaga uma presença. Limitação aceita: um evento interrompido no meio não pode ser cancelado (já começou); ele espera o último dia e é encerrado, e quem teve presença recebe o certificado.
 
 ### RN01 — Email único (`UsuarioService.cadastrar`) — Nayra
 
@@ -440,6 +453,13 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 |---|---|---|
 | Publicar evento que não está em RASCUNHO | Julia | `Só é possível publicar um evento em rascunho.` |
 | Encerrar evento que não está PUBLICADO | Julia | `Só é possível encerrar um evento publicado.` |
+| Encerrar antes do último dia do evento | Julia | `O evento só pode ser encerrado a partir do último dia (dd/MM/yyyy).` |
+| Cancelar evento que não está PUBLICADO | Julia | `Só é possível cancelar um evento publicado.` |
+| Cancelar evento cuja primeira atividade já começou | Julia | `Não é possível cancelar: o evento já começou. Encerre-o a partir do último dia.` |
+| Editar evento CANCELADO (ou criar, editar, excluir atividade dele) | Julia | `Não é possível editar um evento cancelado.` |
+| Marcar presença antes do início da atividade | Julia | `A presença só pode ser registrada a partir do início da atividade (dd/MM/yyyy HH:mm).` |
+| Cancelar inscrição de evento cancelado | Nayra | `Esta inscrição não pode ser cancelada: o evento foi cancelado.` |
+| Criar evento depois de ter o perfil de organizador retirado (sessão antiga) | Nayra | `Só organizadores podem criar eventos. Se o seu perfil mudou, saia e entre de novo.` |
 | Excluir evento que não está em RASCUNHO | Julia | `Só é possível excluir eventos em rascunho.` |
 | Editar evento ENCERRADO | Julia | `Não é possível editar um evento encerrado.` |
 | Publicar evento sem nenhuma atividade | Julia | `Cadastre pelo menos uma atividade antes de publicar o evento.` |

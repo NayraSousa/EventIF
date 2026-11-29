@@ -178,8 +178,13 @@ class OrganizadorEventoTests {
 
     @Test
     void publicarEDepoisEncerrar() throws Exception {
+        // Encerrar só a partir do último dia: aqui o evento terminou ontem.
+        LocalDate anteontem = LocalDate.now().minusDays(2);
         Evento evento = criarEvento("Evento", ana, StatusEvento.RASCUNHO);
-        adicionarAtividade(evento);
+        evento.setDataInicio(anteontem);
+        evento.setDataFim(anteontem.plusDays(1));
+        evento.adicionarAtividade(new Atividade("Abertura", "Prof. X", TipoAtividade.PALESTRA,
+                anteontem.atTime(9, 0), anteontem.atTime(10, 0), 30, 1));
 
         mockMvc.perform(post("/organizador/eventos/{id}/publicar", evento.getId()).with(comoAna()).with(csrf()))
                 .andExpect(redirectedUrl("/organizador/eventos"))
