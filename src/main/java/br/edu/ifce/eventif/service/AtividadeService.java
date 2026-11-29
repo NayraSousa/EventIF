@@ -5,6 +5,7 @@ import br.edu.ifce.eventif.exception.BusinessException;
 import br.edu.ifce.eventif.exception.RecursoNaoEncontradoException;
 import br.edu.ifce.eventif.model.Atividade;
 import br.edu.ifce.eventif.model.Evento;
+import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.repository.AtividadeRepository;
 import br.edu.ifce.eventif.repository.InscricaoRepository;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,8 @@ public class AtividadeService {
     static final String MSG_FORA_DO_PERIODO = "A atividade deve estar dentro do período do evento (%s a %s).";
     static final String MSG_VAGAS_MENOR_QUE_INSCRITOS = "As vagas não podem ser menores que o número de inscritos (%d).";
     static final String MSG_EXCLUIR_COM_INSCRICOES = "Não é possível excluir uma atividade com inscrições.";
+    static final String MSG_EXCLUIR_ULTIMA_PUBLICADO =
+            "Um evento publicado precisa ter pelo menos uma atividade. Cadastre outra antes de excluir esta.";
 
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -103,7 +106,13 @@ public class AtividadeService {
         if (inscricaoRepository.countByAtividadeId(atividadeId) > 0) {
             throw new BusinessException(MSG_EXCLUIR_COM_INSCRICOES);
         }
-        atividade.getEvento().removerAtividade(atividade);
+        // Mesma regra do EventoService.publicar: evento publicado sem atividade aparece na home
+        // sem nada em que se inscrever. Em RASCUNHO pode ficar vazio, porque não é público.
+        Evento evento = atividade.getEvento();
+        if (evento.getStatus() == StatusEvento.PUBLICADO && evento.getAtividades().size() == 1) {
+            throw new BusinessException(MSG_EXCLUIR_ULTIMA_PUBLICADO);
+        }
+        evento.removerAtividade(atividade);
     }
 
     /**
