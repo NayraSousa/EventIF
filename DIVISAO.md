@@ -265,13 +265,20 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] Testes em `SeedEventosTests` (5): datas relativas e atividades dentro do período, presença do participante, home e inscrição, certificado e idempotência.
 
 ### J8. Extra EX04 — testes JUnit (~2,5h)
-- [ ] Testes de service com JUnit e Mockito (sem banco). Cobrir pelo menos 3 regras: RN02 (datas do evento), RN07 (certificado sem presença) e RN05 (vaga esgotada, no service de Nayra). Os casos e as mensagens esperadas estão na seção 9.
-- [ ] `mvn test` passando.
+- [x] Testes de service com JUnit 5 e Mockito (`@ExtendWith(MockitoExtension.class)`), sem Spring e sem banco: os repositories são mocks. Rodam em cerca de 1 segundo.
+  - `EventoServiceTests` (9): **RN02** (fim antes do início, evento de um dia, encolher o período com atividade fora), RS05 (outro organizador e id inexistente), publicar sem atividade, publicar, encerrar rascunho e editar encerrado.
+  - `AtividadeServiceTests` (9): RN02 da atividade (fim igual ao início, antes e depois do evento, primeiro e último dia), evento encerrado, vagas x inscritos e excluir com e sem inscrições (inclui a trava da J4).
+  - `CertificadoServiceTests` (5): **RN07** (encerrado sem presença, publicado, rascunho, inexistente e certificado com a soma das horas).
+  - `InscricaoServiceTests` (11, serviço da Nayra): **RN05** (vaga esgotada e última vaga), RN03, RN04 (duplicada e duplo clique), EX02, RN06, cancelar em evento encerrado e RS06.
+- [x] Conferido que os testes pegam erro de verdade: com a RN02 do evento ou a RN05 desligadas no service, o teste correspondente falha.
+- [x] `mvn test` passando.
 
 ### J9. README — RT05 e critério de execução (~1,5h)
-- [ ] Conteúdo mínimo exigido: nome do projeto e integrantes, link do vídeo, pré-requisitos (versões de Java e Docker), passo a passo com `docker compose up` e a URL de acesso.
-- [ ] Também: variáveis de ambiente, usuários de teste e senhas, estrutura de pacotes, extras implementados e o que faltou.
-- [ ] Seção "Sem Docker" com o passo a passo manual completo.
+- [x] Conteúdo mínimo exigido: nome do projeto e integrantes, pré-requisitos (versões de Java e Docker), passo a passo com `docker compose up` e a URL de acesso, mais os problemas comuns (porta ocupada, permissão no Docker).
+- [ ] Link do vídeo (há um TODO no README, para preencher em 03/12).
+- [x] Também: variáveis de ambiente (`DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_PORT`, `DB_PORT`, `TZ`), usuários de teste e senhas com os eventos do seed, roteiro rápido por perfil, estrutura de pacotes, funcionalidades, extras implementados e o que faltou.
+- [x] Seção "Sem Docker" com o passo a passo manual completo: criar o banco no PostgreSQL (Linux e Windows), `./mvnw spring-boot:run`, variáveis no bash e no PowerShell, `.jar` e a alternativa com só o banco no Docker.
+- [x] Instruções da N3 (credenciais) e da N6 (Docker e variáveis) incorporadas a partir do `docker-compose.yml`, do `docker-compose.dev.yml` e do `application.yml`.
 - [ ] Validar tudo em um clone limpo, seguindo **só** o README.
 
 ---
