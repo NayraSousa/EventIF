@@ -15,6 +15,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -147,5 +148,15 @@ public class Evento {
     public void removerAtividade(Atividade atividade) {
         atividades.remove(atividade);
         atividade.setEvento(null);
+    }
+
+    /** O evento começou quando a primeira atividade começa (usado no cancelamento do evento). */
+    public boolean jaComecou(LocalDateTime agora) {
+        return atividades.stream().anyMatch(a -> !agora.isBefore(a.getInicio()));
+    }
+
+    /** ENCERRADO e CANCELADO são finais: o evento e as atividades não mudam mais. */
+    public boolean isCongelado() {
+        return status == StatusEvento.ENCERRADO || status == StatusEvento.CANCELADO;
     }
 }

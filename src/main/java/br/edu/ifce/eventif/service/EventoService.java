@@ -6,6 +6,7 @@ import br.edu.ifce.eventif.exception.RecursoNaoEncontradoException;
 import br.edu.ifce.eventif.model.Atividade;
 import br.edu.ifce.eventif.model.Categoria;
 import br.edu.ifce.eventif.model.Evento;
+import br.edu.ifce.eventif.model.Perfil;
 import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.model.Usuario;
 import br.edu.ifce.eventif.repository.CategoriaRepository;
@@ -19,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -39,6 +42,15 @@ public class EventoService {
     static final String MSG_CATEGORIA = "Categoria não encontrada.";
     static final String MSG_EDITAR_ENCERRADO = "Não é possível editar um evento encerrado.";
     static final String MSG_PUBLICAR_SEM_ATIVIDADE = "Cadastre pelo menos uma atividade antes de publicar o evento.";
+    static final String MSG_ENCERRAR_ANTES_DO_FIM = "O evento só pode ser encerrado a partir do último dia (%s).";
+    static final String MSG_CANCELAR = "Só é possível cancelar um evento publicado.";
+    static final String MSG_CANCELAR_JA_COMECOU =
+            "Não é possível cancelar: o evento já começou. Encerre-o a partir do último dia.";
+    static final String MSG_EDITAR_CANCELADO = "Não é possível editar um evento cancelado.";
+    static final String MSG_NAO_ORGANIZADOR =
+            "Só organizadores podem criar eventos. Se o seu perfil mudou, saia e entre de novo.";
+
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     // "Meus eventos": mais recentes primeiro; o id desempata.
     private static final Sort ORDEM_ORGANIZADOR = Sort.by("dataInicio").descending().and(Sort.by("id"));
@@ -103,8 +115,9 @@ public class EventoService {
     }
 
     /**
-     * Evento que o organizador pode editar: é dele (RS05) e não está ENCERRADO.
-     * Evento encerrado fica congelado, porque os certificados (RN07) são gerados a partir dele.
+     * Evento que o organizador pode editar: é dele (RS05) e não está ENCERRADO nem CANCELADO.
+     * Evento encerrado fica congelado, porque os certificados (RN07) são gerados a partir dele;
+     * cancelado também, porque não vai acontecer.
      */
     @Transactional(readOnly = true)
     public Evento buscarParaEdicao(Long id, String email) {
@@ -112,16 +125,30 @@ public class EventoService {
         if (evento.getStatus() == StatusEvento.ENCERRADO) {
             throw new BusinessException(MSG_EDITAR_ENCERRADO);
         }
+        if (evento.getStatus() == StatusEvento.CANCELADO) {
+            throw new BusinessException(MSG_EDITAR_CANCELADO);
+        }
         return evento;
     }
 
-    /** RF05: o evento nasce em RASCUNHO (padrão da entidade) e o organizador vem da sessão. */
+    /**
+     * RF05: o evento nasce em RASCUNHO (padrão da entidade) e o organizador vem da sessão.
+     *
+     * O perfil da sessão só muda no próximo login: quem teve o perfil de organizador retirado com a
+     * sessão aberta ainda passa pelo SecurityConfig. Por isso o perfil é conferido aqui, no banco.
+     * Sem isso, a pessoa criaria um evento e, no login seguinte, seria PARTICIPANTE dona de um evento
+     * que ninguém consegue publicar nem encerrar. A trava do usuário é a mesma do
+     * UsuarioService.retirarOrganizador, que conta os eventos antes de retirar o perfil.
+     */
     @Transactional
     public Evento criar(EventoForm form, String email) {
         validarDatas(form.getDataInicio(), form.getDataFim());
 
-        Usuario organizador = usuarioRepository.findByEmail(email)
+        Usuario organizador = usuarioRepository.buscarComTrava(email)
                 .orElseThrow(() -> new IllegalStateException("Usuário logado não existe: " + email));
+        if (organizador.getPerfis().stream().noneMatch(p -> p.getNome().equals(Perfil.ORGANIZADOR))) {
+            throw new BusinessException(MSG_NAO_ORGANIZADOR);
+        }
 
         Evento evento = new Evento(form.getTitulo().trim(), form.getDataInicio(), form.getDataFim(),
                 buscarCategoria(form.getCategoriaId()), organizador);
@@ -175,14 +202,37 @@ public class EventoService {
         evento.setStatus(StatusEvento.PUBLICADO);
     }
 
-    /** RF06: PUBLICADO → ENCERRADO. */
+    /**
+     * RF06: PUBLICADO → ENCERRADO, só a partir do último dia do evento. Encerrar antes da hora
+     * congelaria a presença de atividades que ainda não aconteceram (para isso existe o cancelar).
+     */
     @Transactional
     public void encerrar(Long id, String email) {
         Evento evento = buscarDoOrganizador(id, email);
         if (evento.getStatus() != StatusEvento.PUBLICADO) {
             throw new BusinessException(MSG_ENCERRAR);
         }
+        if (LocalDate.now().isBefore(evento.getDataFim())) {
+            throw new BusinessException(MSG_ENCERRAR_ANTES_DO_FIM.formatted(evento.getDataFim().format(DATA)));
+        }
         evento.setStatus(StatusEvento.ENCERRADO);
+    }
+
+    /**
+     * PUBLICADO → CANCELADO: o evento não vai acontecer. Só antes do início da primeira atividade,
+     * para não apagar a participação de quem já esteve em alguma (essa pessoa tem direito ao certificado).
+     * As inscrições ficam guardadas: "Minhas inscrições" mostra "Evento cancelado".
+     */
+    @Transactional
+    public void cancelar(Long id, String email) {
+        Evento evento = buscarDoOrganizador(id, email);
+        if (evento.getStatus() != StatusEvento.PUBLICADO) {
+            throw new BusinessException(MSG_CANCELAR);
+        }
+        if (evento.jaComecou(LocalDateTime.now())) {
+            throw new BusinessException(MSG_CANCELAR_JA_COMECOU);
+        }
+        evento.setStatus(StatusEvento.CANCELADO);
     }
 
     // ---------- Regras auxiliares ----------
