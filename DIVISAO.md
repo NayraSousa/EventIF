@@ -166,9 +166,9 @@ Ordem de execução: N1 → N2 → N3 → N4 → N5 → N6 → N7. **N1 e N3 des
 - [x] Nome de categoria repetido, sem diferenciar maiúsculas, aparece como erro no campo.
 - [x] Exclusão de categoria com eventos bloqueada com `BusinessException` (em vez de erro 500 da chave estrangeira).
 - [x] `admin/usuarios`: lista com nome, email, perfil e situação. Botão "Tornar organizador" ou "Retirar organizador" conforme o perfil; ADMIN não tem botão.
-- [x] Regras no `UsuarioService`: conceder troca PARTICIPANTE por ORGANIZADOR, retirar volta a PARTICIPANTE e o perfil ADMIN não muda (nem por POST forjado). Organizador com eventos não perde o perfil, porque os eventos ficariam sem ninguém para encerrar.
-- [x] A troca de perfil vale a partir do próximo login da pessoa (o perfil fica guardado na sessão). A mensagem de sucesso avisa isso.
-- [x] Testes: `AdminCategoriaTests` (10) e `AdminUsuarioTests` (10).
+- [x] Regras no `UsuarioService`: conceder troca PARTICIPANTE por ORGANIZADOR, retirar volta a PARTICIPANTE e o perfil ADMIN não muda (nem por POST forjado). Organizador com eventos não perde o perfil, porque os eventos ficariam sem ninguém para encerrar. Participante com inscrições não vira organizador, porque `/inscricoes` e `/certificados` são só de PARTICIPANTE: ele perderia o acesso a elas e aos certificados, não conseguiria cancelar, e as inscrições continuariam ocupando vagas (achado da revisão de 29/11). A promoção trava a linha do usuário, com a mesma trava da inscrição (EX02).
+- [x] A troca de perfil vale a partir do próximo login da pessoa (o perfil fica guardado na sessão). A mensagem de sucesso avisa isso. Para a sessão antiga não abrir brecha, o `InscricaoService.inscrever` confere no banco se a pessoa ainda é PARTICIPANTE.
+- [x] Testes: `AdminCategoriaTests` (10) e `AdminUsuarioTests` (12).
 - **Atenção:** quem vira organizador deixa de acessar `/inscricoes` e `/certificados` (só PARTICIPANTE acessa). As inscrições continuam no banco e voltam a aparecer se o perfil for retirado.
 
 ### N5. Inscrições — RF10, RF11, RF12, RF13, RN03–RN06, RS06 (~8,5h)
@@ -269,7 +269,7 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
   - `EventoServiceTests` (9): **RN02** (fim antes do início, evento de um dia, encolher o período com atividade fora), RS05 (outro organizador e id inexistente), publicar sem atividade, publicar, encerrar rascunho e editar encerrado.
   - `AtividadeServiceTests` (9): RN02 da atividade (fim igual ao início, antes e depois do evento, primeiro e último dia), evento encerrado, vagas x inscritos e excluir com e sem inscrições (inclui a trava da J4).
   - `CertificadoServiceTests` (5): **RN07** (encerrado sem presença, publicado, rascunho, inexistente e certificado com a soma das horas).
-  - `InscricaoServiceTests` (11, serviço da Nayra): **RN05** (vaga esgotada e última vaga), RN03, RN04 (duplicada e duplo clique), EX02, RN06, cancelar em evento encerrado e RS06.
+  - `InscricaoServiceTests` (12, serviço da Nayra): **RN05** (vaga esgotada e última vaga), RN03, RN04 (duplicada e duplo clique), EX02, RN06, cancelar em evento encerrado, RS06 e perfil conferido no banco.
 - [x] Conferido que os testes pegam erro de verdade: com a RN02 do evento ou a RN05 desligadas no service, o teste correspondente falha.
 - [x] `mvn test` passando.
 
@@ -449,6 +449,8 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Conceder ORGANIZADOR a quem já é organizador | Nayra | `Este usuário já é organizador.` |
 | Retirar ORGANIZADOR de quem não é organizador | Nayra | `Este usuário não é organizador.` |
 | Retirar ORGANIZADOR de quem tem eventos | Nayra | `Não é possível retirar o perfil de um organizador que possui eventos.` |
+| Conceder ORGANIZADOR a quem tem inscrições | Nayra | `Não é possível tornar organizador um participante que tem inscrições: ele perderia o acesso a elas e aos certificados.` |
+| Inscrever quem foi promovido a organizador com a sessão antiga aberta | Nayra | `Só participantes podem se inscrever. Se o seu perfil mudou, saia e entre de novo.` |
 | Inscrever em atividade que já começou | Nayra | `Esta atividade já começou; as inscrições estão encerradas.` |
 | EX02: inscrever em atividade com horário que cruza com outra inscrição da pessoa (só contam eventos PUBLICADOS) | Nayra | `Você já está inscrito em "<atividade>" (<data e horário>), que tem horário em conflito com esta atividade.` |
 

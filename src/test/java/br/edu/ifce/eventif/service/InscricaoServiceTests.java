@@ -5,6 +5,7 @@ import br.edu.ifce.eventif.model.Atividade;
 import br.edu.ifce.eventif.model.Categoria;
 import br.edu.ifce.eventif.model.Evento;
 import br.edu.ifce.eventif.model.Inscricao;
+import br.edu.ifce.eventif.model.Perfil;
 import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.model.TipoAtividade;
 import br.edu.ifce.eventif.model.Usuario;
@@ -65,6 +66,7 @@ class InscricaoServiceTests {
     void preparar() {
         lia = new Usuario("Lia", LIA, "hash");
         ReflectionTestUtils.setField(lia, "id", LIA_ID);
+        lia.getPerfis().add(new Perfil(Perfil.PARTICIPANTE));
 
         LocalDateTime amanha = LocalDateTime.now().plusDays(1).withHour(14).withMinute(0).withSecond(0).withNano(0);
         evento = new Evento("Semana", amanha.toLocalDate(), amanha.toLocalDate(),
@@ -103,6 +105,20 @@ class InscricaoServiceTests {
         assertThat(inscricao.getUsuario()).isSameAs(lia);
         assertThat(inscricao.getAtividade()).isSameAs(atividade);
         assertThat(inscricao.isPresente()).isFalse();
+    }
+
+    // ---------- Perfil conferido no banco ----------
+
+    @Test
+    void quemFoiPromovidoAOrganizadorComASessaoAbertaNaoSeInscreve() {
+        lia.getPerfis().clear();
+        lia.getPerfis().add(new Perfil(Perfil.ORGANIZADOR));
+        when(usuarioRepository.buscarComTrava(LIA)).thenReturn(Optional.of(lia));
+
+        assertThatThrownBy(() -> inscricaoService.inscrever(LIA, ATIVIDADE_ID))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage(InscricaoService.MSG_NAO_PARTICIPANTE);
+        verify(inscricaoRepository, never()).saveAndFlush(any());
     }
 
     // ---------- RN03 e RN04 ----------
