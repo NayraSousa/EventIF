@@ -121,6 +121,9 @@ public class UsuarioService {
         if (!temPerfil(usuario, Perfil.ORGANIZADOR)) {
             throw new BusinessException(MSG_NAO_ORGANIZADOR);
         }
+        // Mesma trava do EventoService.criar: um evento criado neste instante entra na contagem,
+        // ou espera, e aí é recusado porque o perfil já mudou.
+        usuarioRepository.buscarComTrava(usuario.getEmail());
         if (usuarioRepository.contarEventosOrganizados(usuarioId) > 0) {
             throw new BusinessException(MSG_ORGANIZADOR_COM_EVENTOS);
         }
