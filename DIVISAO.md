@@ -274,9 +274,11 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] `mvn test` passando.
 
 ### J9. README — RT05 e critério de execução (~1,5h)
-- [ ] Conteúdo mínimo exigido: nome do projeto e integrantes, link do vídeo, pré-requisitos (versões de Java e Docker), passo a passo com `docker compose up` e a URL de acesso.
-- [ ] Também: variáveis de ambiente, usuários de teste e senhas, estrutura de pacotes, extras implementados e o que faltou.
-- [ ] Seção "Sem Docker" com o passo a passo manual completo.
+- [x] Conteúdo mínimo exigido: nome do projeto e integrantes, pré-requisitos (versões de Java e Docker), passo a passo com `docker compose up` e a URL de acesso, mais os problemas comuns (porta ocupada, permissão no Docker).
+- [ ] Link do vídeo (há um TODO no README, para preencher em 03/12).
+- [x] Também: variáveis de ambiente (`DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_PORT`, `DB_PORT`, `TZ`), usuários de teste e senhas com os eventos do seed, roteiro rápido por perfil, estrutura de pacotes, funcionalidades, extras implementados e o que faltou.
+- [x] Seção "Sem Docker" com o passo a passo manual completo: criar o banco no PostgreSQL (Linux e Windows), `./mvnw spring-boot:run`, variáveis no bash e no PowerShell, `.jar` e a alternativa com só o banco no Docker.
+- [x] Instruções da N3 (credenciais) e da N6 (Docker e variáveis) incorporadas a partir do `docker-compose.yml`, do `docker-compose.dev.yml` e do `application.yml`.
 - [ ] Validar tudo em um clone limpo, seguindo **só** o README.
 
 ---
