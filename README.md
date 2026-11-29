@@ -122,7 +122,7 @@ Com a 5432 ocupada, use `DB_PORT=5433` no primeiro comando e `DB_URL=jdbc:postgr
 ./mvnw test
 ```
 
-São **194 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
+São **198 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
 - **Integração:** sobem a aplicação e passam pelo controller, pela segurança, pelo template e pelo banco.
 - **Unidade:** testam só os services, com JUnit e Mockito (extra EX04).
 
