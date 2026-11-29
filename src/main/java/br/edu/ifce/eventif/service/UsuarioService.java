@@ -23,6 +23,9 @@ public class UsuarioService {
     static final String MSG_NAO_ORGANIZADOR = "Este usuário não é organizador.";
     static final String MSG_ORGANIZADOR_COM_EVENTOS =
             "Não é possível retirar o perfil de um organizador que possui eventos.";
+    static final String MSG_PARTICIPANTE_COM_INSCRICOES =
+            "Não é possível tornar organizador um participante que tem inscrições: ele perderia o acesso "
+                    + "a elas e aos certificados.";
 
     private final UsuarioRepository usuarioRepository;
     private final PerfilRepository perfilRepository;
@@ -87,12 +90,22 @@ public class UsuarioService {
     /**
      * RF04: conceder ORGANIZADOR substitui PARTICIPANTE (decisão da seção 2.3: um perfil por usuário).
      * O perfil de ADMIN não muda.
+     *
+     * Quem já tem inscrições não é promovido: /inscricoes e /certificados são só de PARTICIPANTE,
+     * então a pessoa perderia o acesso a elas, não conseguiria mais cancelar, e as inscrições
+     * continuariam ocupando vagas.
      */
     @Transactional
     public Usuario concederOrganizador(Long usuarioId) {
         Usuario usuario = buscarParaAlterarPerfil(usuarioId);
         if (temPerfil(usuario, Perfil.ORGANIZADOR)) {
             throw new BusinessException(MSG_JA_ORGANIZADOR);
+        }
+        // Mesma trava do InscricaoService.inscrever: uma inscrição em andamento termina antes de a
+        // contagem ser feita, ou espera a promoção terminar (e aí é recusada, porque o perfil mudou).
+        usuarioRepository.buscarComTrava(usuario.getEmail());
+        if (usuarioRepository.contarInscricoes(usuarioId) > 0) {
+            throw new BusinessException(MSG_PARTICIPANTE_COM_INSCRICOES);
         }
         trocarPerfil(usuario, Perfil.ORGANIZADOR);
         return usuario;

@@ -9,6 +9,7 @@ import br.edu.ifce.eventif.exception.RecursoNaoEncontradoException;
 import br.edu.ifce.eventif.model.Atividade;
 import br.edu.ifce.eventif.model.Evento;
 import br.edu.ifce.eventif.model.Inscricao;
+import br.edu.ifce.eventif.model.Perfil;
 import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.model.Usuario;
 import br.edu.ifce.eventif.repository.AtividadeRepository;
@@ -46,6 +47,9 @@ public class InscricaoService {
     static final String MSG_EVENTO_ENCERRADO_CANCELAR = "Não é possível cancelar: o evento já foi encerrado.";
     static final String MSG_CONFLITO =
             "Você já está inscrito em \"%s\" (%s), que tem horário em conflito com esta atividade.";
+
+    static final String MSG_NAO_PARTICIPANTE =
+            "Só participantes podem se inscrever. Se o seu perfil mudou, saia e entre de novo.";
 
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
@@ -123,6 +127,13 @@ public class InscricaoService {
         // EX02: trava a linha do usuário (ver UsuarioRepository.buscarComTrava).
         Usuario usuario = usuarioRepository.buscarComTrava(email)
                 .orElseThrow(() -> new IllegalStateException("Usuário logado não existe: " + email));
+
+        // O perfil da sessão só muda no próximo login. Quem foi promovido a organizador com a sessão
+        // aberta ainda passa pelo SecurityConfig, então o perfil é conferido aqui, no banco. Com a
+        // trava acima, isto também fecha a corrida com UsuarioService.concederOrganizador.
+        if (usuario.getPerfis().stream().noneMatch(p -> p.getNome().equals(Perfil.PARTICIPANTE))) {
+            throw new BusinessException(MSG_NAO_PARTICIPANTE);
+        }
 
         // RN05: a trava vale até o fim desta transação (ver AtividadeRepository.buscarComTrava).
         Atividade atividade = atividadeRepository.buscarComTrava(atividadeId)
