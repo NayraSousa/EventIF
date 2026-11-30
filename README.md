@@ -132,7 +132,7 @@ Ou apague o banco e deixe o seed recriar tudo: `docker compose down -v`.
 ./mvnw test
 ```
 
-São **209 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
+São **214 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
 - **Integração:** sobem a aplicação e passam pelo controller, pela segurança, pelo template e pelo banco.
 - **Unidade:** testam só os services, com JUnit e Mockito (extra EX04).
 
@@ -220,6 +220,7 @@ src/test/java/br/edu/ifce/eventif/
 - **RN05:** respeita as vagas. Com duas pessoas na última vaga, só uma entra.
 - **RN06:** cancelar só antes do início da atividade.
 - **RN07:** o certificado só sai com o evento encerrado e pelo menos uma presença.
+- **Carga horária:** não pode passar da duração da atividade, arredondada para cima, para o certificado não mostrar mais horas do que a atividade durou. Pode ser menor, para descontar intervalos.
 - **Datas do evento:**
 
   | Ação | Quando pode |
