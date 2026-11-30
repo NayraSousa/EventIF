@@ -172,7 +172,7 @@ Para criar outro participante, use "Criar conta" na tela de login. Para ter outr
 
 1. **Visitante:** a home lista os eventos publicados, com filtro por categoria. Clique na "Semana de Computação" para ver as atividades.
 2. **Participante:** inscreva-se numa atividade da "Semana de Computação". Em "Minhas inscrições", cancele a inscrição ou abra o certificado do "Congresso de Tecnologia".
-3. **Organizador:** em "Meus eventos", crie um evento, cadastre atividades, publique e, em "Inscritos", marque as presenças antes de encerrar. A presença só é liberada a partir do início de cada atividade, e "Encerrar" só aparece a partir do último dia do evento. Para demonstrar o ciclo inteiro no mesmo dia, crie um evento de hoje com uma atividade que já começou (por exemplo, hoje às 08:00). Antes do início, o botão é "Cancelar evento".
+3. **Organizador:** em "Meus eventos", crie um evento, cadastre atividades, publique e, em "Inscritos", marque as presenças antes de encerrar. A presença só é liberada a partir do início de cada atividade, e "Encerrar" só aparece a partir do último dia do evento. Para demonstrar o ciclo inteiro no mesmo dia, crie um evento de hoje com uma atividade que comece dali a uns 5 minutos, publique, inscreva o participante, espere o horário de início, marque a presença e encerre. Antes do início, o botão é "Cancelar evento".
 4. **Admin:** gerencie as categorias e promova ou rebaixe organizadores em "Usuários".
 
 ## Estrutura de pacotes
