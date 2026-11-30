@@ -110,6 +110,52 @@ class AtividadeServiceTests {
         verify(atividadeRepository, never()).save(any());
     }
 
+    // ---------- Carga horária: no máximo a duração da atividade ----------
+
+    @Test
+    void cargaHorariaMaiorQueADuracaoLancaBusinessException() {
+        when(eventoService.buscarParaEdicao(10L, ANA)).thenReturn(evento);
+
+        assertThatThrownBy(() -> atividadeService.criar(10L, form(hora(10, 9), hora(10, 10), 30, 40), ANA))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage("A carga horária não pode passar da duração da atividade (1h).");
+        verify(atividadeRepository, never()).save(any());
+    }
+
+    @Test
+    void duracaoQuebradaArredondaParaCima() {
+        when(eventoService.buscarParaEdicao(10L, ANA)).thenReturn(evento);
+        when(atividadeRepository.save(any())).thenAnswer(returnsFirstArg());
+
+        // 30 min aceita 1 h; 1h30 aceita 2 h, mas não 3.
+        atividadeService.criar(10L, form(hora(10, 9), hora(10, 9).plusMinutes(30), 30, 1), ANA);
+        atividadeService.criar(10L, form(hora(10, 14), hora(10, 14).plusMinutes(90), 30, 2), ANA);
+        assertThatThrownBy(() -> atividadeService.criar(10L, form(hora(10, 16), hora(10, 16).plusMinutes(90), 30, 3), ANA))
+                .hasMessage("A carga horária não pode passar da duração da atividade (1h30).");
+
+        assertThat(evento.getAtividades()).hasSize(2);
+    }
+
+    @Test
+    void cargaMenorQueADuracaoEAceita() {
+        when(eventoService.buscarParaEdicao(10L, ANA)).thenReturn(evento);
+        when(atividadeRepository.save(any())).thenAnswer(returnsFirstArg());
+
+        // Das 8:00 às 17:00 com almoço: 9 h de duração, 8 h certificadas.
+        Atividade criada = atividadeService.criar(10L, form(hora(10, 8), hora(10, 17), 30, 8), ANA);
+
+        assertThat(criada.getCargaHoraria()).isEqualTo(8);
+    }
+
+    @Test
+    void encurtarOHorarioNaoPodeDeixarACargaAcimaDaDuracao() {
+        Atividade atividade = atividadeSalva(5L, 30);
+
+        assertThatThrownBy(() -> atividadeService.atualizar(5L, form(hora(10, 9), hora(10, 9).plusMinutes(45), 30, 2), ANA))
+                .hasMessage("A carga horária não pode passar da duração da atividade (45 min).");
+        assertThat(atividade.getFim()).isEqualTo(hora(10, 10));
+    }
+
     // ---------- Regras auxiliares: vagas x inscritos ----------
 
     @Test
@@ -178,6 +224,12 @@ class AtividadeServiceTests {
         when(atividadeRepository.findById(id)).thenReturn(Optional.of(atividade));
         when(atividadeRepository.buscarComTrava(id)).thenReturn(Optional.of(atividade));
         return atividade;
+    }
+
+    private static AtividadeForm form(LocalDateTime inicio, LocalDateTime fim, int vagas, int cargaHoraria) {
+        AtividadeForm form = form(inicio, fim, vagas);
+        form.setCargaHoraria(cargaHoraria);
+        return form;
     }
 
     private static AtividadeForm form(LocalDateTime inicio, LocalDateTime fim, int vagas) {

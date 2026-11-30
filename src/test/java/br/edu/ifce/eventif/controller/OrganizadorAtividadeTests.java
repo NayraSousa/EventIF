@@ -162,6 +162,19 @@ class OrganizadorAtividadeTests {
     }
 
     @Test
+    void cargaHorariaAcimaDaDuracaoMostraMensagem() throws Exception {
+        Evento evento = criarEvento("Evento", ana, StatusEvento.RASCUNHO);
+
+        // O formulário padrão vai das 9:00 às 11:00.
+        mockMvc.perform(formularioValido(post("/organizador/eventos/{id}/atividades", evento.getId()), "cargaHoraria", "40")
+                        .with(comoAna()).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("A carga horária não pode passar da duração da atividade (2h).")));
+
+        assertThat(atividadeRepository.findByEventoIdOrderByInicioAsc(evento.getId())).isEmpty();
+    }
+
+    @Test
     void fimIgualOuAnteriorAoInicioERejeitado() throws Exception {
         Evento evento = criarEvento("Evento", ana, StatusEvento.RASCUNHO);
         String mensagem = "O fim da atividade deve ser posterior ao início.";
@@ -201,7 +214,7 @@ class OrganizadorAtividadeTests {
         Evento evento = criarEvento("Evento", ana, StatusEvento.RASCUNHO);
 
         mockMvc.perform(formularioValido(post("/organizador/eventos/{id}/atividades", evento.getId()),
-                        "inicio", "2026-12-10T00:00", "fim", "2026-12-10T01:00")
+                        "inicio", "2026-12-10T00:00", "fim", "2026-12-10T01:00", "cargaHoraria", "1")
                         .with(comoAna()).with(csrf()))
                 .andExpect(flash().attribute("sucesso", "Atividade salva com sucesso."));
         mockMvc.perform(formularioValido(post("/organizador/eventos/{id}/atividades", evento.getId()),

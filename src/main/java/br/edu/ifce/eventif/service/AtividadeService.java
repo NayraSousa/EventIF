@@ -11,6 +11,7 @@ import br.edu.ifce.eventif.repository.InscricaoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +23,7 @@ public class AtividadeService {
     static final String MSG_FIM_ANTES_INICIO = "O fim da atividade deve ser posterior ao início.";
     static final String MSG_FORA_DO_PERIODO = "A atividade deve estar dentro do período do evento (%s a %s).";
     static final String MSG_VAGAS_MENOR_QUE_INSCRITOS = "As vagas não podem ser menores que o número de inscritos (%d).";
+    static final String MSG_CARGA_MAIOR_QUE_DURACAO = "A carga horária não pode passar da duração da atividade (%s).";
     static final String MSG_EXCLUIR_COM_INSCRICOES = "Não é possível excluir uma atividade com inscrições.";
     static final String MSG_EXCLUIR_ULTIMA_PUBLICADO =
             "Um evento publicado precisa ter pelo menos uma atividade. Cadastre outra antes de excluir esta.";
@@ -69,6 +71,7 @@ public class AtividadeService {
     public Atividade criar(Long eventoId, AtividadeForm form, String email) {
         Evento evento = eventoService.buscarParaEdicao(eventoId, email);
         validarDatas(form, evento);
+        validarCargaHoraria(form);
 
         Atividade atividade = new Atividade(form.getTitulo().trim(), form.getMinistrante().trim(), form.getTipo(),
                 form.getInicio(), form.getFim(), form.getVagas(), form.getCargaHoraria());
@@ -82,6 +85,7 @@ public class AtividadeService {
         Atividade atividade = buscarParaEdicao(atividadeId, email);
         travar(atividadeId);
         validarDatas(form, atividade.getEvento());
+        validarCargaHoraria(form);   // mudar o horário também pode deixar a carga acima da duração
 
         long inscritos = inscricaoRepository.countByAtividadeId(atividadeId);
         if (form.getVagas() < inscritos) {
@@ -137,6 +141,30 @@ public class AtividadeService {
             throw new BusinessException(MSG_FORA_DO_PERIODO.formatted(
                     evento.getDataInicio().format(DATA), evento.getDataFim().format(DATA)));
         }
+    }
+
+    /**
+     * A carga horária vai para o certificado (RN07), então não pode passar da duração da atividade:
+     * o certificado nunca mostra mais horas do que a atividade durou. Pode ser menor (intervalos).
+     * A carga é em horas inteiras, por isso o limite é a duração arredondada para cima: uma palestra
+     * de 30 min aceita 1 h, e uma atividade de 1h30 aceita até 2 h.
+     */
+    private void validarCargaHoraria(AtividadeForm form) {
+        long minutos = Duration.between(form.getInicio(), form.getFim()).toMinutes();
+        long limite = (minutos + 59) / 60;
+        if (form.getCargaHoraria() > limite) {
+            throw new BusinessException(MSG_CARGA_MAIOR_QUE_DURACAO.formatted(duracao(minutos)));
+        }
+    }
+
+    // "30 min", "1h", "1h30", "26h".
+    private static String duracao(long minutos) {
+        long horas = minutos / 60;
+        long resto = minutos % 60;
+        if (horas == 0) {
+            return resto + " min";
+        }
+        return resto == 0 ? horas + "h" : horas + "h" + String.format("%02d", resto);
     }
 
     private static String vazioParaNull(String texto) {

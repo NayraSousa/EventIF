@@ -88,6 +88,7 @@
                 <input type="number" th:field="*{cargaHoraria}" class="form-control" min="1"
                        th:classappend="${#fields.hasErrors('cargaHoraria')} ? 'is-invalid'">
                 <div class="invalid-feedback" th:if="${#fields.hasErrors('cargaHoraria')}" th:errors="*{cargaHoraria}">Erro</div>
+                <div class="form-text">No máximo a duração da atividade. Pode ser menor, para descontar intervalos.</div>
             </div>
         </div>
 

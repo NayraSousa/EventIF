@@ -132,7 +132,7 @@ Ou apague o banco e deixe o seed recriar tudo: `docker compose down -v`.
 ./mvnw test
 ```
 
-São **209 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
+São **214 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
 - **Integração:** sobem a aplicação e passam pelo controller, pela segurança, pelo template e pelo banco.
 - **Unidade:** testam só os services, com JUnit e Mockito (extra EX04).
 
@@ -172,7 +172,7 @@ Para criar outro participante, use "Criar conta" na tela de login. Para ter outr
 
 1. **Visitante:** a home lista os eventos publicados, com filtro por categoria. Clique na "Semana de Computação" para ver as atividades.
 2. **Participante:** inscreva-se numa atividade da "Semana de Computação". Em "Minhas inscrições", cancele a inscrição ou abra o certificado do "Congresso de Tecnologia".
-3. **Organizador:** em "Meus eventos", crie um evento, cadastre atividades, publique e, em "Inscritos", marque as presenças antes de encerrar. A presença só é liberada a partir do início de cada atividade, e "Encerrar" só aparece a partir do último dia do evento. Para demonstrar o ciclo inteiro no mesmo dia, crie um evento de hoje com uma atividade que já começou (por exemplo, hoje às 08:00). Antes do início, o botão é "Cancelar evento".
+3. **Organizador:** em "Meus eventos", crie um evento, cadastre atividades, publique e, em "Inscritos", marque as presenças antes de encerrar. A presença só é liberada a partir do início de cada atividade, e "Encerrar" só aparece a partir do último dia do evento. Para demonstrar o ciclo inteiro no mesmo dia, crie um evento de hoje com uma atividade que comece dali a uns 5 minutos, publique, inscreva o participante, espere o horário de início, marque a presença e encerre. Antes do início, o botão é "Cancelar evento".
 4. **Admin:** gerencie as categorias e promova ou rebaixe organizadores em "Usuários".
 
 ## Estrutura de pacotes
@@ -220,6 +220,7 @@ src/test/java/br/edu/ifce/eventif/
 - **RN05:** respeita as vagas. Com duas pessoas na última vaga, só uma entra.
 - **RN06:** cancelar só antes do início da atividade.
 - **RN07:** o certificado só sai com o evento encerrado e pelo menos uma presença.
+- **Carga horária:** não pode passar da duração da atividade, arredondada para cima, para o certificado não mostrar mais horas do que a atividade durou. Pode ser menor, para descontar intervalos.
 - **Datas do evento:**
 
   | Ação | Quando pode |

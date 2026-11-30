@@ -237,13 +237,14 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 - [x] `/organizador/eventos/{id}/atividades`: lista, criar, editar e excluir (`OrganizadorAtividadeController` e `AtividadeService`). A lista mostra inscritos / vagas de cada atividade e é também a página "ver o evento". Editar e excluir ficam em `/organizador/atividades/{id}/editar`, `POST /organizador/atividades/{id}` e `/{id}/excluir`.
 - [x] Form (`dto/AtividadeForm`): `@NotBlank titulo` e `ministrante`, `tipo` (select do enum), `@Positive vagas` e `cargaHoraria`, `inicio` e `fim` com `datetime-local`, tamanhos máximos iguais às colunas. O form não tem evento, então um `eventoId` forjado no POST é ignorado.
 - [x] RN02: `fim > inicio` e ambos dentro de `[evento.dataInicio, evento.dataFim]`, com as mensagens da seção 9.
+- [x] A carga horária não pode passar da duração da atividade, arredondada para cima (30 min aceita 1 h; 1h30 aceita até 2 h). Pode ser menor, para descontar intervalos. Vale ao criar e ao editar, porque mudar o horário pode deixar a carga acima do limite. Motivo: ela vai para o certificado (RN07), que não pode mostrar mais horas do que a atividade durou (decisão de 30/11, feita por Nayra).
 - [x] Dono do evento verificado pelo método de J3 (RS05). `AtividadeService.buscarDoOrganizador(id, email)` parte do evento da atividade: id inexistente dá 404 e atividade de outro organizador dá 403. **J5 deve usar este método.**
 - [x] Devolver o botão "Atividades" na lista de eventos (`organizador/eventos/lista.html`).
 - [x] Bloquear criar, editar e excluir atividade de evento ENCERRADO (usar `EventoService.buscarParaEdicao`). A lista de um evento encerrado abre só para leitura.
 - [x] Bloquear reduzir `vagas` abaixo do número de inscritos e excluir atividade que já tem inscrições (`BusinessException`). A atividade é travada com `AtividadeRepository.buscarComTrava` (a mesma trava da inscrição, N5) antes de contar os inscritos, para uma inscrição simultânea não causar erro 500 nem deixar mais inscritos que vagas. Testado em `AtividadeConcorrenciaTests` (2).
 - [x] A última atividade de um evento PUBLICADO não pode ser excluída, pela mesma razão de "publicar exige pelo menos uma atividade" (J3): o evento ficaria na home sem nada em que se inscrever. Em RASCUNHO pode ficar vazio (achado da revisão de 29/11, corrigido por Nayra).
 - [x] `messages.properties` com as mensagens `typeMismatch` em português: texto em campo numérico ou de data mostrava a mensagem do Spring em inglês (achado da revisão de 29/11, corrigido por Nayra).
-- [x] Testes em `OrganizadorAtividadeTests` (17): lista com inscritos, botão na lista de eventos, criação com `eventoId` forjado ignorado, validação por campo, texto em campo numérico e de data, RN02 (fim antes ou igual ao início, fora do período, primeiro e último dia), edição, vagas x inscritos, excluir com e sem inscrição, última atividade de evento publicado, evento encerrado, 403 em todas as rotas, PARTICIPANTE barrado e 404.
+- [x] Testes em `OrganizadorAtividadeTests` (18): lista com inscritos, botão na lista de eventos, criação com `eventoId` forjado ignorado, validação por campo, texto em campo numérico e de data, carga horária acima da duração, RN02 (fim antes ou igual ao início, fora do período, primeiro e último dia), edição, vagas x inscritos, excluir com e sem inscrição, última atividade de evento publicado, evento encerrado, 403 em todas as rotas, PARTICIPANTE barrado e 404.
 - **Pronto quando:** trocar o id do evento ou da atividade na URL dá 403, e atividade fora do período do evento é recusada com mensagem. ✔ Verificado nos testes.
 
 ### J5. Inscritos e presença — RF08, tela 9 (~2,5h)
@@ -272,7 +273,7 @@ Ordem de execução: J2 → J3 → J4 → J5 → J6 → J7 → J8 → J9. J2 e J
 ### J8. Extra EX04 — testes JUnit (~2,5h)
 - [x] Testes de service com JUnit 5 e Mockito (`@ExtendWith(MockitoExtension.class)`), sem Spring e sem banco: os repositories são mocks. Rodam em cerca de 1 segundo.
   - `EventoServiceTests` (9, `criar` agora usa a trava do usuário e confere o perfil): **RN02** (fim antes do início, evento de um dia, encolher o período com atividade fora), RS05 (outro organizador e id inexistente), publicar sem atividade, publicar, encerrar rascunho e editar encerrado.
-  - `AtividadeServiceTests` (10): RN02 da atividade (fim igual ao início, antes e depois do evento, primeiro e último dia), evento encerrado, vagas x inscritos, excluir com e sem inscrições (inclui a trava da J4) e última atividade de evento publicado.
+  - `AtividadeServiceTests` (14): RN02 da atividade (fim igual ao início, antes e depois do evento, primeiro e último dia), evento encerrado, vagas x inscritos, excluir com e sem inscrições (inclui a trava da J4) última atividade de evento publicado e carga horária (acima da duração, arredondamento, carga menor e horário encurtado).
   - `CertificadoServiceTests` (5): **RN07** (encerrado sem presença, publicado, rascunho, inexistente e certificado com a soma das horas).
   - `InscricaoServiceTests` (12, serviço da Nayra): **RN05** (vaga esgotada e última vaga), RN03, RN04 (duplicada e duplo clique), EX02, RN06, cancelar em evento encerrado, RS06 e perfil conferido no banco.
 - [x] Conferido que os testes pegam erro de verdade: com a RN02 do evento ou a RN05 desligadas no service, o teste correspondente falha.
@@ -464,6 +465,7 @@ Cada linha é um caso a implementar e testar: a situação, o resultado esperado
 | Editar evento ENCERRADO | Julia | `Não é possível editar um evento encerrado.` |
 | Publicar evento sem nenhuma atividade | Julia | `Cadastre pelo menos uma atividade antes de publicar o evento.` |
 | Reduzir `vagas` abaixo do número de inscritos | Julia | `As vagas não podem ser menores que o número de inscritos (N).` |
+| Carga horária maior que a duração da atividade (arredondada para cima) | Julia | `A carga horária não pode passar da duração da atividade (1h30).` |
 | Excluir atividade que tem inscrições | Julia | `Não é possível excluir uma atividade com inscrições.` |
 | Excluir a última atividade de um evento PUBLICADO | Julia | `Um evento publicado precisa ter pelo menos uma atividade. Cadastre outra antes de excluir esta.` |
 | Excluir categoria que tem eventos | Nayra | `Não é possível excluir uma categoria que possui eventos.` |
