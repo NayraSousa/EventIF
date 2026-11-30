@@ -43,6 +43,7 @@
                 <td th:switch="${i.presenca.name()}">
                     <span th:case="'SIM'" class="badge text-bg-success" th:text="${i.presenca.descricao}">Sim</span>
                     <span th:case="'NAO'" class="badge text-bg-danger" th:text="${i.presenca.descricao}">Não</span>
+                    <span th:case="'EVENTO_CANCELADO'" class="badge text-bg-dark" th:text="${i.presenca.descricao}">Evento cancelado</span>
                     <span th:case="*" class="badge text-bg-secondary" th:text="${i.presenca.descricao}">Aguardando</span>
                 </td>
                 <td class="text-end">

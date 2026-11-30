@@ -45,6 +45,7 @@ public class InscricaoService {
     static final String MSG_JA_COMECOU_INSCREVER = "Esta atividade já começou; as inscrições estão encerradas.";
     static final String MSG_JA_COMECOU_CANCELAR = "Não é possível cancelar: a atividade já começou.";
     static final String MSG_EVENTO_ENCERRADO_CANCELAR = "Não é possível cancelar: o evento já foi encerrado.";
+    static final String MSG_EVENTO_CANCELADO_CANCELAR = "Esta inscrição não pode ser cancelada: o evento foi cancelado.";
     static final String MSG_CONFLITO =
             "Você já está inscrito em \"%s\" (%s), que tem horário em conflito com esta atividade.";
 
@@ -202,8 +203,12 @@ public class InscricaoService {
                 .orElseThrow(() -> new AccessDeniedException("Esta inscrição não é sua."));
 
         // Evento encerrado fica congelado: a inscrição guarda a presença, e o certificado (RN07) sai dela.
-        // O organizador pode encerrar antes das datas, então a regra de horário abaixo não basta.
-        if (inscricao.getAtividade().getEvento().getStatus() != StatusEvento.PUBLICADO) {
+        // Evento cancelado também: a inscrição fica no histórico como "Evento cancelado".
+        StatusEvento status = inscricao.getAtividade().getEvento().getStatus();
+        if (status == StatusEvento.CANCELADO) {
+            throw new BusinessException(MSG_EVENTO_CANCELADO_CANCELAR);
+        }
+        if (status != StatusEvento.PUBLICADO) {
             throw new BusinessException(MSG_EVENTO_ENCERRADO_CANCELAR);
         }
 
@@ -231,7 +236,8 @@ public class InscricaoService {
         boolean publicado = evento.getStatus() == StatusEvento.PUBLICADO;
         boolean encerrado = evento.getStatus() == StatusEvento.ENCERRADO;
 
-        Presenca presenca = inscricao.isPresente() ? Presenca.SIM
+        Presenca presenca = evento.getStatus() == StatusEvento.CANCELADO ? Presenca.EVENTO_CANCELADO
+                : inscricao.isPresente() ? Presenca.SIM
                 : encerrado ? Presenca.NAO
                 : Presenca.AGUARDANDO;
 

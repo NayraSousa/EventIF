@@ -42,6 +42,7 @@
                     <span th:case="'RASCUNHO'" class="badge text-bg-secondary">Rascunho</span>
                     <span th:case="'PUBLICADO'" class="badge text-bg-success">Publicado</span>
                     <span th:case="'ENCERRADO'" class="badge text-bg-dark">Encerrado</span>
+                    <span th:case="'CANCELADO'" class="badge text-bg-danger">Cancelado</span>
                 </td>
                 <td class="text-end">
                     <!-- Cada ação é um POST com th:action (token CSRF). Os botões só aparecem quando a
@@ -50,7 +51,7 @@
                         <!-- Atividades (tela 8) também é a página "ver o evento": aparece em todo status. -->
                         <a class="btn btn-outline-secondary btn-sm"
                            th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}">Atividades</a>
-                        <a class="btn btn-outline-primary btn-sm" th:if="${evento.status.name() != 'ENCERRADO'}"
+                        <a class="btn btn-outline-primary btn-sm" th:unless="${evento.congelado}"
                            th:href="@{/organizador/eventos/{id}/editar(id=${evento.id})}">Editar</a>
 
                         <!-- Sem atividade o service recusa a publicação com mensagem; o botão continua
@@ -59,11 +60,21 @@
                               th:action="@{/organizador/eventos/{id}/publicar(id=${evento.id})}">
                             <button type="submit" class="btn btn-success btn-sm">Publicar</button>
                         </form>
-                        <form th:if="${evento.status.name() == 'PUBLICADO'}" method="post"
+                        <!-- Encerrar: a partir do último dia. Cancelar: antes do início da primeira atividade.
+                             Entre os dois (evento em andamento), nenhum aparece e a lista diz quando dá para encerrar. -->
+                        <form th:if="${evento.status.name() == 'PUBLICADO' and !evento.dataFim.isAfter(hoje)}" method="post"
                               th:action="@{/organizador/eventos/{id}/encerrar(id=${evento.id})}"
                               onsubmit="return confirm('Encerrar o evento? As inscrições serão fechadas e a presença não poderá mais ser alterada. Marque as presenças antes.');">
                             <button type="submit" class="btn btn-warning btn-sm">Encerrar</button>
                         </form>
+                        <form th:if="${evento.status.name() == 'PUBLICADO' and !evento.jaComecou(agora)}" method="post"
+                              th:action="@{/organizador/eventos/{id}/cancelar(id=${evento.id})}"
+                              onsubmit="return confirm('Cancelar o evento? Ele sai da home, as inscrições deixam de valer e não há certificado. Isso não pode ser desfeito.');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancelar evento</button>
+                        </form>
+                        <span th:if="${evento.status.name() == 'PUBLICADO' and evento.dataFim.isAfter(hoje) and evento.jaComecou(agora)}"
+                              class="small text-muted align-self-center"
+                              th:text="'Encerrar a partir de ' + ${#temporals.format(evento.dataFim, 'dd/MM/yyyy')}">Encerrar a partir de 12/12/2026</span>
                         <form th:if="${evento.status.name() == 'RASCUNHO'}" method="post"
                               th:action="@{/organizador/eventos/{id}/excluir(id=${evento.id})}"
                               onsubmit="return confirm('Excluir o evento e as atividades dele?');">

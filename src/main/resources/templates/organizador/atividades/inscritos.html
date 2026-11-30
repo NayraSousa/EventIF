@@ -7,7 +7,7 @@
 <nav th:replace="~{fragments/layout :: menu}"></nav>
 
 <main class="container" style="max-width: 860px;"
-      th:with="atividade=${dados.atividade}, evento=${dados.atividade.evento}, editavel=${dados.editavel}">
+      th:with="atividade=${dados.atividade}, evento=${dados.atividade.evento}, editavel=${dados.editavel()}">
     <div th:replace="~{fragments/layout :: mensagens}"></div>
 
     <a class="small" th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}">&larr; Atividades do evento</a>
@@ -19,7 +19,8 @@
         &middot; <span th:text="${dados.inscricoes.size()} + ' / ' + ${atividade.vagas}">0 / 30</span> inscritos
     </p>
 
-    <div class="alert alert-secondary" th:unless="${editavel}">
+    <!-- Encerrado, cancelado ou atividade que ainda não começou: lista só para leitura, com o motivo. -->
+    <div class="alert alert-secondary" th:unless="${editavel}" th:text="${dados.bloqueio}">
         Este evento está encerrado. A presença não pode mais ser alterada.
     </div>
 

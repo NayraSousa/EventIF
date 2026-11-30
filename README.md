@@ -116,13 +116,23 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
 
 Com a 5432 ocupada, use `DB_PORT=5433` no primeiro comando e `DB_URL=jdbc:postgresql://localhost:5433/eventif` no segundo.
 
+### Banco criado antes do status CANCELADO
+
+Só para quem já tinha o banco antes desta versão. O Hibernate cria uma restrição com os status aceitos e não a atualiza depois. Recrie a restrição (os dados ficam):
+
+```bash
+docker exec eventif-db psql -U eventif -c "ALTER TABLE evento DROP CONSTRAINT evento_status_check, ADD CONSTRAINT evento_status_check CHECK (status IN ('RASCUNHO','PUBLICADO','ENCERRADO','CANCELADO'));"
+```
+
+Ou apague o banco e deixe o seed recriar tudo: `docker compose down -v`.
+
 ## Testes
 
 ```bash
 ./mvnw test
 ```
 
-São **198 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
+São **209 testes**, todos rodando com **H2 em memória**, sem PostgreSQL nem Docker. Eles são de dois tipos:
 - **Integração:** sobem a aplicação e passam pelo controller, pela segurança, pelo template e pelo banco.
 - **Unidade:** testam só os services, com JUnit e Mockito (extra EX04).
 
@@ -162,7 +172,7 @@ Para criar outro participante, use "Criar conta" na tela de login. Para ter outr
 
 1. **Visitante:** a home lista os eventos publicados, com filtro por categoria. Clique na "Semana de Computação" para ver as atividades.
 2. **Participante:** inscreva-se numa atividade da "Semana de Computação". Em "Minhas inscrições", cancele a inscrição ou abra o certificado do "Congresso de Tecnologia".
-3. **Organizador:** em "Meus eventos", crie um evento, cadastre atividades, publique e, em "Inscritos", marque as presenças antes de encerrar.
+3. **Organizador:** em "Meus eventos", crie um evento, cadastre atividades, publique e, em "Inscritos", marque as presenças antes de encerrar. A presença só é liberada a partir do início de cada atividade, e "Encerrar" só aparece a partir do último dia do evento. Para demonstrar o ciclo inteiro no mesmo dia, crie um evento de hoje com uma atividade que já começou (por exemplo, hoje às 08:00). Antes do início, o botão é "Cancelar evento".
 4. **Admin:** gerencie as categorias e promova ou rebaixe organizadores em "Usuários".
 
 ## Estrutura de pacotes
@@ -199,7 +209,7 @@ src/test/java/br/edu/ifce/eventif/
 |---|---|
 | **Visitante** | Ver a home com os eventos publicados (paginada e com filtro por categoria) e os detalhes de cada evento. Criar conta e entrar. |
 | **Participante** | Inscrever-se em atividades, cancelar antes do início, ver "Minhas inscrições" com a presença, e abrir e imprimir o certificado de eventos encerrados. |
-| **Organizador** | Criar, editar, publicar, encerrar e excluir os próprios eventos. Cadastrar atividades, ver os inscritos e marcar a presença. |
+| **Organizador** | Criar, editar, publicar, encerrar, cancelar e excluir os próprios eventos. Cadastrar atividades, ver os inscritos e marcar a presença. |
 | **Admin** | Cadastrar, editar e excluir categorias. Promover participantes a organizador e retirar o perfil. |
 
 **Regras principais**
@@ -210,6 +220,16 @@ src/test/java/br/edu/ifce/eventif/
 - **RN05:** respeita as vagas. Com duas pessoas na última vaga, só uma entra.
 - **RN06:** cancelar só antes do início da atividade.
 - **RN07:** o certificado só sai com o evento encerrado e pelo menos uma presença.
+- **Datas do evento:**
+
+  | Ação | Quando pode |
+  |---|---|
+  | Inscrever e cancelar inscrição | Até o início da atividade |
+  | Cancelar evento | Até o início da primeira atividade |
+  | Marcar presença | A partir do início da atividade |
+  | Encerrar evento | A partir do último dia do evento |
+
+  Evento cancelado sai da home, não aceita mudanças e não gera certificado. As inscrições ficam em "Minhas inscrições" como "Evento cancelado".
 
 **Segurança**
 - **RS01–RS04 e RS07:**
@@ -237,5 +257,6 @@ Limitações conhecidas:
 - **Certificado em PDF:** o certificado é uma página pronta para impressão. Para ter o arquivo, use "Imprimir" e escolha "Salvar como PDF" no navegador. A aplicação não gera o PDF sozinha.
 - **Troca de perfil:** promover ou rebaixar um usuário só vale no próximo login dele, porque o perfil fica guardado na sessão. Cada usuário tem um perfil só, por isso quem já tem inscrições não pode ser promovido (perderia o acesso a elas e aos certificados).
 - **Horários alterados depois das inscrições:** se o organizador mudar o horário de uma atividade que já tem inscritos, pode surgir conflito entre inscrições que já existiam. O EX02 vale no momento da inscrição.
-- **Banco sem migrations:** as tabelas são criadas e ajustadas pelo Hibernate (`ddl-auto: update`), sem Flyway ou Liquibase.
+- **Evento interrompido no meio:** depois que a primeira atividade começa, o evento não pode mais ser cancelado. Ele espera o último dia para ser encerrado, e até lá continua aceitando inscrições nas atividades seguintes (o organizador pode excluir as que não têm inscritos).
+- **Banco sem migrations:** as tabelas são criadas e ajustadas pelo Hibernate (`ddl-auto: update`), sem Flyway ou Liquibase. O `update` não altera restrições que já existem: um banco criado antes do status CANCELADO recusa o cancelamento até a restrição ser recriada (veja [Banco criado antes do status CANCELADO](#banco-criado-antes-do-status-cancelado)). Um banco novo já nasce certo.
 - **Extras:** os outros extras do enunciado, além de EX02 e EX04, não foram implementados.

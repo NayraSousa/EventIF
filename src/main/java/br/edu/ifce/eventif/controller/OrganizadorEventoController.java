@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * Área do organizador: eventos (RF05, RF06), telas 6 (lista) e 7 (formulário).
@@ -43,6 +45,9 @@ public class OrganizadorEventoController {
     @GetMapping
     public String listar(Principal principal, Model model) {
         model.addAttribute("eventos", eventoService.listarDoOrganizador(principal.getName()));
+        // Para a lista decidir os botões Encerrar (a partir do último dia) e Cancelar (antes do início).
+        model.addAttribute("hoje", LocalDate.now());
+        model.addAttribute("agora", LocalDateTime.now());
         return "organizador/eventos/lista";
     }
 
@@ -82,7 +87,7 @@ public class OrganizadorEventoController {
             EventoForm form = EventoForm.de(eventoService.buscarParaEdicao(id, principal.getName()));
             return exibirForm(model, form, id);
         } catch (BusinessException e) {
-            // Evento encerrado: volta para a lista com a mensagem.
+            // Evento encerrado ou cancelado: volta para a lista com a mensagem.
             redirect.addFlashAttribute("erro", e.getMessage());
             return REDIRECT_LISTA;
         }
@@ -126,6 +131,11 @@ public class OrganizadorEventoController {
     @PostMapping("/{id}/encerrar")
     public String encerrar(@PathVariable Long id, Principal principal, RedirectAttributes redirect) {
         return executar(redirect, "Evento encerrado.", () -> eventoService.encerrar(id, principal.getName()));
+    }
+
+    @PostMapping("/{id}/cancelar")
+    public String cancelar(@PathVariable Long id, Principal principal, RedirectAttributes redirect) {
+        return executar(redirect, "Evento cancelado.", () -> eventoService.cancelar(id, principal.getName()));
     }
 
     @PostMapping("/{id}/excluir")

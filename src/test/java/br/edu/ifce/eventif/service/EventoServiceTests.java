@@ -6,6 +6,7 @@ import br.edu.ifce.eventif.exception.RecursoNaoEncontradoException;
 import br.edu.ifce.eventif.model.Atividade;
 import br.edu.ifce.eventif.model.Categoria;
 import br.edu.ifce.eventif.model.Evento;
+import br.edu.ifce.eventif.model.Perfil;
 import br.edu.ifce.eventif.model.StatusEvento;
 import br.edu.ifce.eventif.model.TipoAtividade;
 import br.edu.ifce.eventif.model.Usuario;
@@ -59,6 +60,7 @@ class EventoServiceTests {
     @BeforeEach
     void preparar() {
         ana = new Usuario("Ana", ANA, "hash");
+        ana.getPerfis().add(new Perfil(Perfil.ORGANIZADOR));
         categoria = new Categoria("Congresso");
         ReflectionTestUtils.setField(categoria, "id", 1L);
     }
@@ -77,7 +79,7 @@ class EventoServiceTests {
 
     @Test
     void rn02EventoDeUmDiaEAceitoENasceEmRascunhoComOrganizadorDaSessao() {
-        when(usuarioRepository.findByEmail(ANA)).thenReturn(Optional.of(ana));
+        when(usuarioRepository.buscarComTrava(ANA)).thenReturn(Optional.of(ana));
         when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
         when(eventoRepository.save(any())).thenAnswer(returnsFirstArg());
 

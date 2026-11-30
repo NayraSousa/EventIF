@@ -228,15 +228,18 @@ class PresencaTests {
         return user(ANA).roles("ORGANIZADOR");
     }
 
+    // Datas no passado: a presença só pode ser marcada a partir do início da atividade.
+    private static final LocalDate INICIO = LocalDate.now().minusDays(2);
+
     private Evento criarEvento(String titulo, Usuario organizador, StatusEvento status) {
-        Evento novo = new Evento(titulo, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 12), categoria, organizador);
+        Evento novo = new Evento(titulo, INICIO, INICIO.plusDays(2), categoria, organizador);
         novo.setStatus(status);
         return eventoRepository.save(novo);
     }
 
     private Atividade criarAtividade(Evento dono, String titulo) {
         Atividade atividade = new Atividade(titulo, "Prof. X", TipoAtividade.OFICINA,
-                LocalDateTime.of(2026, 12, 10, 9, 0), LocalDateTime.of(2026, 12, 10, 11, 0), 30, 2);
+                INICIO.atTime(9, 0), INICIO.atTime(11, 0), 30, 2);
         dono.adicionarAtividade(atividade);
         return atividadeRepository.save(atividade);
     }

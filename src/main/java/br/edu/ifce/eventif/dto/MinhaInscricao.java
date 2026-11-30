@@ -21,12 +21,14 @@ public record MinhaInscricao(
     /**
      * Inscricao.presente é um boolean, então "Aguardando" e "Não" são os dois casos de presente = false:
      * enquanto o evento não foi encerrado, o organizador ainda pode marcar a presença (Aguardando);
-     * depois de encerrado, falso quer dizer que a pessoa faltou (Não).
+     * depois de encerrado, falso quer dizer que a pessoa faltou (Não). Evento cancelado não aconteceu,
+     * então não tem presença (Evento cancelado).
      */
     public enum Presenca {
         SIM("Sim"),
         NAO("Não"),
-        AGUARDANDO("Aguardando");
+        AGUARDANDO("Aguardando"),
+        EVENTO_CANCELADO("Evento cancelado");
 
         private final String descricao;
 
