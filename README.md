@@ -12,7 +12,7 @@ Feita com Spring Boot 3.5, Thymeleaf, Spring Security, Spring Data JPA e Postgre
 ## Vídeo de apresentação
 
 <!-- TODO antes da entrega (03/12): colar o link do vídeo (até 10 min). -->
-Link: *(a adicionar)*
+Link: https://www.youtube.com/watch?v=7HcRu-kk6Vw
 
 ## Pré-requisitos
 
